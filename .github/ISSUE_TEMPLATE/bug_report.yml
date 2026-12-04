@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in Enhanced Map isn't working as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Enhanced Map is a hobby project with no guarantees, but clear reports with logs are the ones that get looked at.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Your Vintage Story version and Enhanced Map version.
+      placeholder: "Vintage Story 1.22.7, Enhanced Map 1.12.8"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, what you expected, and what you were doing. If you can make it happen again, list the steps.
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: Your mod list, or the name of the modpack you play.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you play
+      options:
+        - Singleplayer
+        - On a server
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Attach client-main.log, and server-main.log too in singleplayer or if you run the server (drag the files into this box). They are in the game's data folder, under Logs:
+        Windows: %appdata%\VintagestoryData\Logs
+        Linux: ~/.config/VintagestoryData/Logs
+        Mac: ~/Library/Application Support/VintagestoryData/Logs
+        Launchers and modpacks may keep their own data folder.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: For anything you can see on the map, a screenshot helps a lot.

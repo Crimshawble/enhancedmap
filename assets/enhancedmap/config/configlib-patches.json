@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "file": "enhancedmap.json",
+  "settings": [
+    {
+      "type": "string",
+      "code": "Preset",
+      "ingui": "Preset",
+      "default": "Full",
+      "clientSide": true,
+      "values": [
+        "Full",
+        "No Fade",
+        "Lite",
+        "Map",
+        "Map lite",
+        "Custom"
+      ],
+      "comment": "Full: the whole Enhanced Map experience. No Fade: the same, but memories only fade down to a sketch of the land and stay there, and markers never disappear. Lite: everything except line of sight (you see in a simple circle). Map: nothing is forgotten, but only what you can actually see gets mapped. Map lite: the game's own map with soft, rounded edges. Custom: use the switches below instead."
+    },
+    {
+      "type": "string",
+      "code": "MemoryMode",
+      "ingui": "Memory (Custom)",
+      "default": "Memory on",
+      "clientSide": true,
+      "values": [
+        "Memory on",
+        "Fade to a sketch",
+        "Memory off",
+        "Clean vanilla map"
+      ],
+      "comment": "Memory on: you remember what you see, and memories fade unless you return. Fade to a sketch: memories fade only down to a sketch of the land and stay there. Memory off: you remember what you see, and nothing ever fades. Clean vanilla map: the game's own map, with soft, rounded edges instead of chunk squares. Only used with the Custom preset."
+    },
+    {
+      "type": "boolean",
+      "code": "LineOfSight",
+      "ingui": "Line of sight (Custom)",
+      "default": true,
+      "clientSide": true,
+      "comment": "Only land actually in view is remembered: ridges, forests and walls block your sight. Only used with the Custom preset."
+    },
+    {
+      "type": "boolean",
+      "code": "Clarity",
+      "ingui": "Far land hazier (Custom)",
+      "default": true,
+      "clientSide": true,
+      "comment": "Land seen from far away is remembered blurred, and from high ground you catch a far glimpse beyond your normal sight. Only used with the Custom preset."
+    },
+    {
+      "type": "boolean",
+      "code": "NightAndWeather",
+      "ingui": "Night and weather (Custom)",
+      "default": true,
+      "clientSide": true,
+      "comment": "Night, fog, rain and snow limit how far and how clearly you see. Only used with the Custom preset."
+    },
+    {
+      "type": "boolean",
+      "code": "DistanceFading",
+      "ingui": "Distance fading (Custom)",
+      "default": true,
+      "clientSide": true,
+      "comment": "The farther you travel from a place, the faster you forget it. Only used with the Custom preset."
+    },
+    {
+      "type": "float",
+      "code": "BaseMemoryDays",
+      "ingui": "Days a place stays clear",
+      "default": 3,
+      "clientSide": true,
+      "range": {
+        "min": 0.5,
+        "max": 30,
+        "step": 0.5
+      },
+      "comment": "In-game days a place you passed once stays clear before your memory of it starts to fail. Time spent somewhere adds to this, and enough time locks a place in for good."
+    },
+    {
+      "type": "float",
+      "code": "GhostDays",
+      "ingui": "Days to fade away",
+      "default": 3,
+      "clientSide": true,
+      "range": {
+        "min": 0.5,
+        "max": 30,
+        "step": 0.5
+      },
+      "comment": "In-game days a failing memory takes to lose its detail, turn into a sketch, darken and disappear."
+    },
+    {
+      "type": "float",
+      "code": "SeenRadius",
+      "ingui": "Seen radius on flat ground",
+      "default": 64,
+      "clientSide": true,
+      "range": {
+        "min": 16,
+        "max": 256,
+        "step": 8
+      },
+      "comment": "Blocks around you that you see and remember when standing on level ground."
+    },
+    {
+      "type": "float",
+      "code": "ExtraRadiusPerBlockOfHeight",
+      "ingui": "Extra radius per block of height",
+      "default": 2,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 6,
+        "step": 0.5
+      },
+      "comment": "How much farther you see for each block you stand above the land around you, on a hill or a tree."
+    },
+    {
+      "type": "float",
+      "code": "MaxSeenRadius",
+      "ingui": "Largest seen radius",
+      "default": 256,
+      "clientSide": true,
+      "range": {
+        "min": 32,
+        "max": 512,
+        "step": 16
+      },
+      "comment": "The farthest you can see, however high you climb."
+    },
+    {
+      "type": "integer",
+      "code": "MaxSpottedMarkers",
+      "ingui": "Spotted marker limit",
+      "default": 20,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "comment": "How many spotted markers (the I key) are kept at once; the oldest goes when a new one is added. Markers you edit become your own waypoints and don't count. 0 switches spotted markers off."
+    },
+    {
+      "type": "boolean",
+      "code": "TemporalDistortion",
+      "ingui": "Temporal storm effects",
+      "default": true,
+      "clientSide": true,
+      "comment": "The map warps, turns rust-red and fills with dust during temporal storms and when your stability is low, and your map goes haywire: land shifts, forgotten places flicker back, and markers drift."
+    },
+    {
+      "type": "boolean",
+      "code": "StormDamagesMemories",
+      "ingui": "Storms damage memories",
+      "default": true,
+      "clientSide": true,
+      "comment": "During a temporal storm you see less far and remember it blurred, and when a storm ends a few patches of what you remember are lost. Places locked in for good and landmarks are never touched."
+    }
+  ]
+}

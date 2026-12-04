@@ -1,0 +1,158 @@
+{
+  "Configuration": [
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "Enhanced Map",
+      "Description": "Each player's own settings. Config lib and ConfigKit show the same settings; when either is installed, it manages them instead.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Dropdown",
+          "Label": "Preset",
+          "Description": "Full: the whole Enhanced Map experience. No Fade: the same, but memories only fade down to a sketch of the land and stay there, and markers never disappear. Lite: everything except line of sight (you see in a simple circle). Map: nothing is forgotten, but only what you can actually see gets mapped. Map lite: the game's own map with soft, rounded edges. Custom: use the switches below instead.",
+          "Map": "Preset",
+          "Options": [
+            {
+              "Label": "Full",
+              "Value": "Full"
+            },
+            {
+              "Label": "No Fade",
+              "Value": "No Fade"
+            },
+            {
+              "Label": "Lite",
+              "Value": "Lite"
+            },
+            {
+              "Label": "Map",
+              "Value": "Map"
+            },
+            {
+              "Label": "Map lite",
+              "Value": "Map lite"
+            },
+            {
+              "Label": "Custom",
+              "Value": "Custom"
+            }
+          ]
+        },
+        {
+          "Type": "Dropdown",
+          "Label": "Memory (Custom)",
+          "Description": "Memory on: you remember what you see, and memories fade unless you return. Fade to a sketch: memories fade only down to a sketch of the land and stay there. Memory off: you remember what you see, and nothing ever fades. Clean vanilla map: the game's own map, with soft, rounded edges instead of chunk squares. Only used with the Custom preset.",
+          "Map": "MemoryMode",
+          "Options": [
+            {
+              "Label": "Memory on",
+              "Value": "Memory on"
+            },
+            {
+              "Label": "Fade to a sketch",
+              "Value": "Fade to a sketch"
+            },
+            {
+              "Label": "Memory off",
+              "Value": "Memory off"
+            },
+            {
+              "Label": "Clean vanilla map",
+              "Value": "Clean vanilla map"
+            }
+          ]
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Line of sight (Custom)",
+          "Description": "Only land actually in view is remembered: ridges, forests and walls block your sight. Only used with the Custom preset.",
+          "Map": "LineOfSight"
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Far land hazier (Custom)",
+          "Description": "Land seen from far away is remembered blurred, and from high ground you catch a far glimpse beyond your normal sight. Only used with the Custom preset.",
+          "Map": "Clarity"
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Night and weather (Custom)",
+          "Description": "Night, fog, rain and snow limit how far and how clearly you see. Only used with the Custom preset.",
+          "Map": "NightAndWeather"
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Distance fading (Custom)",
+          "Description": "The farther you travel from a place, the faster you forget it. Only used with the Custom preset.",
+          "Map": "DistanceFading"
+        },
+        {
+          "Type": "Slider",
+          "Label": "Days a place stays clear",
+          "Description": "In-game days a place you passed once stays clear before your memory of it starts to fail. Time spent somewhere adds to this, and enough time locks a place in for good.",
+          "Map": "BaseMemoryDays",
+          "Min": 0.5,
+          "Max": 30,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Days to fade away",
+          "Description": "In-game days a failing memory takes to lose its detail, turn into a sketch, darken and disappear.",
+          "Map": "GhostDays",
+          "Min": 0.5,
+          "Max": 30,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Seen radius on flat ground",
+          "Description": "Blocks around you that you see and remember when standing on level ground.",
+          "Map": "SeenRadius",
+          "Min": 16,
+          "Max": 256,
+          "Step": 8
+        },
+        {
+          "Type": "Slider",
+          "Label": "Extra radius per block of height",
+          "Description": "How much farther you see for each block you stand above the land around you, on a hill or a tree.",
+          "Map": "ExtraRadiusPerBlockOfHeight",
+          "Min": 0,
+          "Max": 6,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Largest seen radius",
+          "Description": "The farthest you can see, however high you climb.",
+          "Map": "MaxSeenRadius",
+          "Min": 32,
+          "Max": 512,
+          "Step": 16
+        },
+        {
+          "Type": "Slider",
+          "Label": "Spotted marker limit",
+          "Description": "How many spotted markers (the I key) are kept at once; the oldest goes when a new one is added. Markers you edit become your own waypoints and don't count. 0 switches spotted markers off.",
+          "Map": "MaxSpottedMarkers",
+          "Min": 0,
+          "Max": 100,
+          "Step": 1
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Temporal storm effects",
+          "Description": "The map warps, turns rust-red and fills with dust during temporal storms and when your stability is low, and your map goes haywire: land shifts, forgotten places flicker back, and markers drift.",
+          "Map": "TemporalDistortion"
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Storms damage memories",
+          "Description": "During a temporal storm you see less far and remember it blurred, and when a storm ends a few patches of what you remember are lost. Places locked in for good and landmarks are never touched.",
+          "Map": "StormDamagesMemories"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "code",
+  "modid": "enhancedmap",
+  "name": "Enhanced Map",
+  "version": "1.12.14",
+  "authors": [
+    "Cruncher"
+  ],
+  "description": "The game's own map, made more natural: it shows only what you've actually seen, sketches far-off land, and lets go of places you leave behind.",
+  "side": "Universal",
+  "requiredOnClient": false,
+  "requiredOnServer": false,
+  "dependencies": {
+    "game": "1.22.7"
+  }
+}

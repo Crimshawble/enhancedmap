@@ -1,6 +1,6 @@
 # Enhanced Map
 
-Enhanced Map makes the game's own map feel more natural. You don't need to craft or carry anything: the
+Enhanced Map gives the game's own map a memory, and new looks to choose from. You don't need to craft or carry anything: the
 map you already have simply works more like real sight and memory. It shows only what you've
 actually seen, with soft, rounded edges instead of chunk squares. Far-off land is sketched in rough
 shapes, night and weather limit what you take in, temporal storms scramble it, and places you don't

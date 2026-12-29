@@ -35,7 +35,7 @@ namespace EnhancedMap
             public int CellX0, CellZ0, Size;
             public float[] Visible;     // per cell, 0 to 1; -1 where nothing was sampled
             public double X, Z;
-            public float VisibleShare;  // of all sampled land in reach, for .enhancedmap
+            public float VisibleShare;  // of all sampled land in reach, for .em
             // Per cell, how far its highest visible point rises above your eyes (blocks), out to the
             // high-land reach; NegativeInfinity where nothing in it was in view
             public float[] Rise;
@@ -64,7 +64,7 @@ namespace EnhancedMap
         float lastFar, lastOuter, sinceLast;
         bool warned;
 
-        // Self-throttling, and what .enhancedmap reports about it
+        // Self-throttling, and what .em reports about it
         public volatile float LastPassMs;
         public float MinIntervalSeconds { get; private set; }
         public int Passes { get; private set; }

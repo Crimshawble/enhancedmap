@@ -9,7 +9,7 @@
         {
           "Type": "Dropdown",
           "Label": "Preset",
-          "Description": "Full: the whole Enhanced Map experience. No Fade: the same, but memories only fade down to a sketch of the land and stay there, and markers never disappear. Lite: everything except line of sight (you see in a simple circle). Map: nothing is forgotten, but only what you can actually see gets mapped. Map lite: the game's own map with soft, rounded edges. Custom: use the switches below instead.",
+          "Description": "Sets most of the mod at once.\n- Full: everything on.\n- No Fade: land stops fading at a sketch.\n- Lite: no line of sight, you see in a circle.\n- Map: nothing you've seen is ever forgotten.\n- Map lite: the game's map with soft edges.\n- Custom: use the Custom switches below.\n\nDefault: Full",
           "Map": "Preset",
           "Options": [
             {
@@ -40,8 +40,92 @@
         },
         {
           "Type": "Dropdown",
+          "Label": "Map style",
+          "Description": "How seen land is drawn, with any preset.\n- Detailed to sketch: fades into a soft sketch.\n- Detailed: always the detailed map.\n- Simple: parchment with little drawn icons.\n\nForgotten land darkens away in each.\nDefault: Detailed to sketch",
+          "Map": "MapStyle",
+          "Options": [
+            {
+              "Label": "Detailed to sketch",
+              "Value": "Detailed to sketch"
+            },
+            {
+              "Label": "Detailed",
+              "Value": "Detailed"
+            },
+            {
+              "Label": "Simple",
+              "Value": "Simple"
+            }
+          ]
+        },
+        {
+          "Type": "Dropdown",
+          "Label": "Map colors",
+          "Description": "You can switch while you play.\n- Match world: whatever this world is set to.\n- Medieval: the game's default map.\n- Full color: the game's color-accurate map.\n- Atlas: bright, like a printed atlas.\n- Heights: green lowlands up to red peaks.\n- Color-blind friendly: easier to tell apart.\n\nFull color needs the server to allow it. The Simple map softens the last three and stays plain parchment with the others.\nDefault: Match world",
+          "Map": "MapColors",
+          "Options": [
+            {
+              "Label": "Match world",
+              "Value": "Match world"
+            },
+            {
+              "Label": "Medieval",
+              "Value": "Medieval"
+            },
+            {
+              "Label": "Full color",
+              "Value": "Full color"
+            },
+            {
+              "Label": "Atlas",
+              "Value": "Atlas"
+            },
+            {
+              "Label": "Heights",
+              "Value": "Heights"
+            },
+            {
+              "Label": "Color-blind friendly",
+              "Value": "Color-blind friendly"
+            }
+          ]
+        },
+        {
+          "Type": "Dropdown",
+          "Label": "Map icons",
+          "Description": "Little drawn trees, mountains and more.\n- Match map style: ink on Simple, else none.\n- None: no icons.\n- Colorized: simple shapes, ink outlines.\n- Ink and hatching: like an old map.\n- Watercolor: soft colors, thin pen lines.\n- Storybook: bright colors, thick outlines.\n\nDefault: Match map style",
+          "Map": "MapIcons",
+          "Options": [
+            {
+              "Label": "Match map style",
+              "Value": "Match map style"
+            },
+            {
+              "Label": "None",
+              "Value": "None"
+            },
+            {
+              "Label": "Colorized",
+              "Value": "Colorized"
+            },
+            {
+              "Label": "Ink and hatching",
+              "Value": "Ink and hatching"
+            },
+            {
+              "Label": "Watercolor",
+              "Value": "Watercolor"
+            },
+            {
+              "Label": "Storybook",
+              "Value": "Storybook"
+            }
+          ]
+        },
+        {
+          "Type": "Dropdown",
           "Label": "Memory (Custom)",
-          "Description": "Memory on: you remember what you see, and memories fade unless you return. Fade to a sketch: memories fade only down to a sketch of the land and stay there. Memory off: you remember what you see, and nothing ever fades. Clean vanilla map: the game's own map, with soft, rounded edges instead of chunk squares. Only used with the Custom preset.",
+          "Description": "- Memory on: land fades unless you return.\n- Fade to a sketch: stops fading at a sketch.\n- Memory off: nothing ever fades.\n- Clean vanilla map: soft edges, nothing else.\n\nOnly used with the Custom preset.\nDefault: Memory on",
           "Map": "MemoryMode",
           "Options": [
             {
@@ -65,31 +149,31 @@
         {
           "Type": "Boolean",
           "Label": "Line of sight (Custom)",
-          "Description": "Only land actually in view is remembered: ridges, forests and walls block your sight. Only used with the Custom preset.",
+          "Description": "Only land actually in view is remembered: ridges, forests and walls block your sight.\nOnly used with the Custom preset.\nDefault: on",
           "Map": "LineOfSight"
         },
         {
           "Type": "Boolean",
           "Label": "Far land hazier (Custom)",
-          "Description": "Land seen from far away is remembered blurred, and from high ground you catch a far glimpse beyond your normal sight. Only used with the Custom preset.",
+          "Description": "Land seen from far away is remembered less clearly, and from high ground you catch a far glimpse beyond your normal sight.\nOnly used with the Custom preset.\nDefault: on",
           "Map": "Clarity"
         },
         {
           "Type": "Boolean",
           "Label": "Night and weather (Custom)",
-          "Description": "Night, fog, rain and snow limit how far and how clearly you see. Only used with the Custom preset.",
+          "Description": "Night, fog, rain and snow limit how far and how clearly you see.\nOnly used with the Custom preset.\nDefault: on",
           "Map": "NightAndWeather"
         },
         {
           "Type": "Boolean",
           "Label": "Distance fading (Custom)",
-          "Description": "The farther you travel from a place, the faster you forget it. Only used with the Custom preset.",
+          "Description": "The farther you travel from a place, the faster you forget it.\nOnly used with the Custom preset.\nDefault: on",
           "Map": "DistanceFading"
         },
         {
           "Type": "Slider",
           "Label": "Days a place stays clear",
-          "Description": "In-game days a place you passed once stays clear before your memory of it starts to fail. Time spent somewhere adds to this, and enough time locks a place in for good.",
+          "Description": "In-game days a place you passed once stays clear before your memory of it starts to fail. Time spent somewhere adds to this, and enough time locks a place in for good.\nDefault: 3",
           "Map": "BaseMemoryDays",
           "Min": 0.5,
           "Max": 30,
@@ -98,7 +182,7 @@
         {
           "Type": "Slider",
           "Label": "Days to fade away",
-          "Description": "In-game days a failing memory takes to lose its detail, turn into a sketch, darken and disappear.",
+          "Description": "In-game days a failing memory takes to lose its detail, turn into a sketch, darken and disappear.\nDefault: 3",
           "Map": "GhostDays",
           "Min": 0.5,
           "Max": 30,
@@ -107,7 +191,7 @@
         {
           "Type": "Slider",
           "Label": "Seen radius on flat ground",
-          "Description": "Blocks around you that you see and remember when standing on level ground.",
+          "Description": "Blocks around you that you see and remember when standing on level ground.\nDefault: 64",
           "Map": "SeenRadius",
           "Min": 16,
           "Max": 256,
@@ -116,7 +200,7 @@
         {
           "Type": "Slider",
           "Label": "Extra radius per block of height",
-          "Description": "How much farther you see for each block you stand above the land around you, on a hill or a tree.",
+          "Description": "How much farther you see for each block you stand above the land around you, on a hill or a tree.\nDefault: 2",
           "Map": "ExtraRadiusPerBlockOfHeight",
           "Min": 0,
           "Max": 6,
@@ -125,7 +209,7 @@
         {
           "Type": "Slider",
           "Label": "Largest seen radius",
-          "Description": "The farthest you can see, however high you climb.",
+          "Description": "The farthest you can see, however high you climb.\nDefault: 256",
           "Map": "MaxSeenRadius",
           "Min": 32,
           "Max": 512,
@@ -134,7 +218,7 @@
         {
           "Type": "Slider",
           "Label": "Spotted marker limit",
-          "Description": "How many spotted markers (the I key) are kept at once; the oldest goes when a new one is added. Markers you edit become your own waypoints and don't count. 0 switches spotted markers off.",
+          "Description": "How many spotted markers (the I key) are kept at once; the oldest goes when a new one is added. Markers you edit become your own waypoints and don't count. 0 switches spotted markers off.\nDefault: 20",
           "Map": "MaxSpottedMarkers",
           "Min": 0,
           "Max": 100,
@@ -143,14 +227,624 @@
         {
           "Type": "Boolean",
           "Label": "Temporal storm effects",
-          "Description": "The map warps, turns rust-red and fills with dust during temporal storms and when your stability is low, and your map goes haywire: land shifts, forgotten places flicker back, and markers drift.",
+          "Description": "The map warps, turns rust-red and fills with dust during temporal storms and when your stability is low, and your map goes haywire: land shifts, forgotten places flicker back, and markers drift.\nDefault: on",
           "Map": "TemporalDistortion"
         },
         {
           "Type": "Boolean",
           "Label": "Storms damage memories",
-          "Description": "During a temporal storm you see less far and remember it blurred, and when a storm ends a few patches of what you remember are lost. Places locked in for good and landmarks are never touched.",
+          "Description": "During a temporal storm you see less far and remember it less clearly, and when a storm ends a few patches of what you remember are lost. Places locked in for good and landmarks are never touched.\nDefault: on",
           "Map": "StormDamagesMemories"
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Separate settings for each world",
+          "Description": "On: each world keeps its own settings, and a new world starts with the ones you used last. Off: every world shares the same settings. This switch itself counts for all worlds.\nDefault: on",
+          "Map": "SeparateWorldSettings"
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: seeing",
+      "Description": "Finer control over what counts as seen.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Boolean",
+          "Label": "Map land with the map closed",
+          "Description": "On: land you see is added to the map even while the big map and the minimap are both closed. Off: only while one of them is open, as in the normal game.\nDefault: on",
+          "Map": "DrawSeenLand"
+        },
+        {
+          "Type": "Slider",
+          "Label": "Precise sight distance",
+          "Description": "Within this many blocks, line of sight checks every block, so walls and trees hide what's behind them. Farther out it only follows the shape of the land. Higher is more exact but more work for your computer.\nDefault: 48",
+          "Map": "NearSightRadius",
+          "Min": 16,
+          "Max": 128,
+          "Step": 8
+        },
+        {
+          "Type": "Slider",
+          "Label": "Bumps you can see past",
+          "Description": "In the distance, bumps lower than this many blocks don't hide the land behind them. Higher: you see past small rises. Lower: small rises block your view.\nDefault: 1.5",
+          "Map": "SightBumpTolerance",
+          "Min": 0,
+          "Max": 6,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Line of sight processor limit",
+          "Description": "The most of one processor core that line of sight may use, as a share: 0.05 is 5%. On a slow computer its updates come less often instead of slowing the game. Raise it if the map uncovers in steps.\nDefault: 0.05",
+          "Map": "LineOfSightBudget",
+          "Min": 0.01,
+          "Max": 0.5,
+          "Step": 0.01
+        },
+        {
+          "Type": "Slider",
+          "Label": "Learning land at a distance",
+          "Description": "How fast you get to know land in the outer half of your sight, compared with land close by. 0.5 is half as fast, 1 the same, 0 not at all.\nDefault: 0.5",
+          "Map": "OuterHalfFamiliaritySpeed",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Depth that counts as underground",
+          "Description": "How many blocks below the land around you, out of the sunlight, you have to be before you count as underground, where you don't see the land above.\nDefault: 6",
+          "Map": "UndergroundDepth",
+          "Min": 2,
+          "Max": 32,
+          "Step": 1
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: far-off land",
+      "Description": "Used while far land is hazier: the Full, No Fade and Lite presets, or Custom with that switch on.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Slider",
+          "Label": "Share of your sight that's sharp",
+          "Description": "How much of your sight is remembered in full detail; past it, land gets hazier the farther away it is. 0.35 is about the nearest third. 1: everything in your normal sight is sharp.\nDefault: 0.35",
+          "Map": "SharpShareOfRadius",
+          "Min": 0.05,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Reach of the far glimpse",
+          "Description": "How far beyond your normal sight you catch a hazy glimpse of the land: 2 is twice as far. 1 switches it off. Never farther than your view distance.\nDefault: 2",
+          "Map": "FarSightMultiplier",
+          "Min": 1,
+          "Max": 6,
+          "Step": 0.25
+        },
+        {
+          "Type": "Slider",
+          "Label": "Haziness of the farthest land",
+          "Description": "How faded the farthest land looks the moment you see it. 0: sharp. 0.5: a sketch. 0.7: only the big shapes. 0.8: a dark sketch.\nDefault: 0.8",
+          "Map": "FarthestHaze",
+          "Min": 0,
+          "Max": 0.95,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "How long far land stays clear",
+          "Description": "How long the farthest land stays as you saw it before it starts to fade, compared with land near you. 0.5 is half as long, 1 the same.\nDefault: 0.5",
+          "Map": "FarClearTimeShare",
+          "Min": 0.05,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Sharpening while you stand and look",
+          "Description": "Standing still and looking at a view slowly makes your memory of it clearer. This is how much per in-game hour; higher is quicker. 0 switches it off.\nDefault: 0.5",
+          "Map": "SharpeningPerHourLooking",
+          "Min": 0,
+          "Max": 3,
+          "Step": 0.1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Most a view can sharpen",
+          "Description": "The most that standing and looking can clear up a view, from 0 (not at all) to 1 (completely). Night and weather still limit it.\nDefault: 0.3",
+          "Map": "MaxLookoutSharpening",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Mountains from afar",
+          "Description": "Mountains and other high land in view show faintly on the map from very far away, out to your view distance. Also needs line of sight (the Full and No Fade presets, or Custom).\nDefault: on",
+          "Map": "HighLandFromAfar"
+        },
+        {
+          "Type": "Slider",
+          "Label": "Height to show from afar",
+          "Description": "How many blocks above your eyes land has to rise to show from very far away. Lower: hills show too. Higher: only real mountains.\nDefault: 12",
+          "Map": "HighLandRise",
+          "Min": 2,
+          "Max": 60,
+          "Step": 2
+        },
+        {
+          "Type": "Slider",
+          "Label": "Height to show clearest from afar",
+          "Description": "Land rising this many blocks above your eyes shows as clearly as land that far away can. Keep it above the height to show from afar.\nDefault: 60",
+          "Map": "HighLandFullRise",
+          "Min": 20,
+          "Max": 200,
+          "Step": 10
+        },
+        {
+          "Type": "Slider",
+          "Label": "Clarity of the lowest far hills",
+          "Description": "How clearly land just high enough to show from afar is remembered. 0: a dark sketch. 1: sharp.\nDefault: 0.2",
+          "Map": "HighLandClarity",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Clarity of the highest far peaks",
+          "Description": "How clearly the highest far-off peaks are remembered. 0: a dark sketch. 1: sharp.\nDefault: 0.45",
+          "Map": "HighLandFullClarity",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: night and weather",
+      "Description": "Used by every preset except Map lite, or Custom with night and weather on.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Slider",
+          "Label": "Sight on the darkest night",
+          "Description": "How far you see on a pitch-black night without a light, compared with day. 0.06 is about 4 blocks, 1 the same as day.\nDefault: 0.06",
+          "Map": "NightSightShare",
+          "Min": 0.01,
+          "Max": 1,
+          "Step": 0.01
+        },
+        {
+          "Type": "Slider",
+          "Label": "Sight under a full moon",
+          "Description": "How far you see at night under a full moon, compared with day. Heavy clouds hide the moon.\nDefault: 0.4",
+          "Map": "MoonlitNightSightShare",
+          "Min": 0.05,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Clarity at night",
+          "Description": "How clearly you remember what you see on the darkest night. 1: as clearly as by day. Lower: sketchier.\nDefault: 0.6",
+          "Map": "NightClarity",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Clarity in rain and snow",
+          "Description": "How clearly you remember what you see in the heaviest rain or snow. 1: as clearly as in dry weather. Lower: sketchier.\nDefault: 0.7",
+          "Map": "PrecipitationClarity",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Sight by lantern",
+          "Description": "How many blocks around you a large lantern lets you see clearly at night, in your hand or placed next to you. A torch reaches a bit over half as far.\nDefault: 28",
+          "Map": "LanternSightRadius",
+          "Min": 0,
+          "Max": 64,
+          "Step": 1
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: remembering and forgetting",
+      "Description": "How memories last, fade and come back.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Slider",
+          "Label": "Extra days per hour spent nearby",
+          "Description": "Every in-game hour you spend near a place keeps it clear this many days longer.\nDefault: 0.5",
+          "Map": "ExtraDaysPerHourOfFamiliarity",
+          "Min": 0,
+          "Max": 5,
+          "Step": 0.1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Hours to remember a place for good",
+          "Description": "Once you've spent this many in-game hours near a place, you never forget it. Lower: places are locked in sooner.\nDefault: 48",
+          "Map": "LockInHours",
+          "Min": 4,
+          "Max": 240,
+          "Step": 4
+        },
+        {
+          "Type": "Slider",
+          "Label": "Familiarity kept after forgetting",
+          "Description": "How much of your time spent at a place still counts once you've forgotten it, so coming back is a head start. 0: nothing, you start over. 1: all of it.\nDefault: 0.25",
+          "Map": "FamiliarityKeptWhenForgotten",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "How soon fading shows",
+          "Description": "How faded a memory gets right at the start of fading, before it lingers and then goes. Lower: it keeps its detail for longer. Higher: it turns into a sketch almost at once.\nDefault: 0.45",
+          "Map": "GhostStrength",
+          "Min": 0.05,
+          "Max": 0.95,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Where No Fade stops",
+          "Description": "How far memories fade with the No Fade preset (or Fade to a sketch), where they then stay. 0: no fading at all. 0.6: a simple sketch. Higher: simpler and darker.\nDefault: 0.6",
+          "Map": "NoFadeStopsAt",
+          "Min": 0,
+          "Max": 0.95,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Distance fading starts at",
+          "Description": "Places closer to you than this many blocks are forgotten at the normal speed; farther away, faster. Used while distance fading is on: the Full, No Fade and Lite presets, or Custom.\nDefault: 500",
+          "Map": "DistanceFadingStartsAt",
+          "Min": 0,
+          "Max": 5000,
+          "Step": 100
+        },
+        {
+          "Type": "Slider",
+          "Label": "Distance fading at its fullest",
+          "Description": "Places this many blocks away or more are forgotten at the full extra speed. Keep it above the distance where distance fading starts.\nDefault: 3000",
+          "Map": "DistanceFadingFullAt",
+          "Min": 500,
+          "Max": 20000,
+          "Step": 500
+        },
+        {
+          "Type": "Slider",
+          "Label": "Forgetting speed far away",
+          "Description": "How many times faster the farthest places are forgotten. 3 is three times as fast, 1 no difference.\nDefault: 3",
+          "Map": "FarForgettingSpeed",
+          "Min": 1,
+          "Max": 10,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "When markers disappear",
+          "Description": "How forgotten a place must be before its waypoints and other markers disappear. 1: only when it's completely gone. Lower: sooner. Nothing disappears with the No Fade, Map and Map lite presets.\nDefault: 0.9",
+          "Map": "WaypointHideAt",
+          "Min": 0.1,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Raggedness of the edges",
+          "Description": "How ragged the edges of remembered land are, in blocks. 0: smooth. Higher: more ragged.\nDefault: 6",
+          "Map": "EdgeRoughness",
+          "Min": 0,
+          "Max": 16,
+          "Step": 1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Grace days in an existing world",
+          "Description": "In a world you explored before adding Enhanced Map, how many in-game days everything already on your map stays clear. Only counts the first time you load that world with the mod.\nDefault: 7",
+          "Map": "FirstInstallGraceDays",
+          "Min": 0,
+          "Max": 60,
+          "Step": 1
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: landmarks and markers",
+      "Description": "Ruins, traders and the markers you make with the I key.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Slider",
+          "Label": "Learning landmarks",
+          "Description": "How many times faster you get to know ruins and traders than ordinary land.\nDefault: 3",
+          "Map": "LandmarkFamiliaritySpeed",
+          "Min": 1,
+          "Max": 10,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Familiarity kept with landmarks",
+          "Description": "How much of your time spent at a ruin or trader still counts once you've forgotten it. 1: all of it, so repeat visits add up until you remember it for good. 0: you start over.\nDefault: 1",
+          "Map": "LandmarkFamiliarityKeptWhenForgotten",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Land around a trader",
+          "Description": "How many blocks around a trader count as part of the landmark.\nDefault: 16",
+          "Map": "TraderLandmarkRadius",
+          "Min": 0,
+          "Max": 64,
+          "Step": 4
+        },
+        {
+          "Type": "Slider",
+          "Label": "Bonus for visiting a trader",
+          "Description": "Each new visit to a trader counts as this many extra hours spent there.\nDefault: 8",
+          "Map": "TraderVisitBonusHours",
+          "Min": 0,
+          "Max": 48,
+          "Step": 1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Days between trader visits",
+          "Description": "How many in-game days you have to be away before coming back counts as a new visit to a trader.\nDefault: 2",
+          "Map": "TraderNewVisitAfterDays",
+          "Min": 0,
+          "Max": 30,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Aiming at landmarks",
+          "Description": "How close to a ruin or trader camp you have to aim to mark it with the I key, in degrees. Higher is more forgiving. Aim wide of it and you get a plain marker.\nDefault: 2.5",
+          "Map": "SpotSnapDegrees",
+          "Min": 0.5,
+          "Max": 15,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Reaching a spotted marker",
+          "Description": "A spotted marker goes away once you're within this many blocks of it.\nDefault: 24",
+          "Map": "SpotVisitRadius",
+          "Min": 4,
+          "Max": 128,
+          "Step": 4
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: maps you read and draw",
+      "Description": "What location maps and your own drawn maps bring back to mind.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Slider",
+          "Label": "Land around a location map's marker",
+          "Description": "Reading a location map or letter brings back this many blocks around the place it marks.\nDefault: 24",
+          "Map": "MapReadRadius",
+          "Min": 0,
+          "Max": 200,
+          "Step": 4
+        },
+        {
+          "Type": "Slider",
+          "Label": "How clearly your own maps bring land back",
+          "Description": "How clear land becomes when you read a map you drew. 0: fully clear. 0.6: a simple sketch. Higher: fainter. Never clearer than the drawing itself.\nDefault: 0.6",
+          "Map": "PaperMapRefreshesTo",
+          "Min": 0,
+          "Max": 0.95,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Seconds of reading a map",
+          "Description": "How long you have to keep your own map open before it brings its land back, in real seconds.\nDefault: 1.5",
+          "Map": "PaperMapReadSeconds",
+          "Min": 0,
+          "Max": 10,
+          "Step": 0.5
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: storms",
+      "Description": "How the map behaves in temporal storms and at low stability. Times are real seconds.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Slider",
+          "Label": "Strength of storms",
+          "Description": "How strongly storms distort the map. 1 is normal, 0.5 half, 0 not at all.\nDefault: 1",
+          "Map": "StormDistortionStrength",
+          "Min": 0,
+          "Max": 2,
+          "Step": 0.1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Stability where the map distorts",
+          "Description": "The map starts to distort when your temporal stability drops below this: 0.5 is half. 0: low stability never does.\nDefault: 0.5",
+          "Map": "DistortionStartsBelowStability",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Strength from low stability",
+          "Description": "How strongly the map distorts when your stability is completely gone, with no storm. 1 is as bad as the worst storm.\nDefault: 0.4",
+          "Map": "StabilityDistortionStrength",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Boolean",
+          "Label": "Dust",
+          "Description": "Dust blowing over the map while it's distorted.\nDefault: on",
+          "Map": "StormSpecks"
+        },
+        {
+          "Type": "Slider",
+          "Label": "Seconds to build up",
+          "Description": "How long the map takes to go from calm to fully distorted.\nDefault: 60",
+          "Map": "DistortionRecoverySeconds",
+          "Min": 1,
+          "Max": 300,
+          "Step": 1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Seconds for the red to come on",
+          "Description": "How long the rust-red color takes to appear once a storm starts.\nDefault: 4",
+          "Map": "StormColorFadeInSeconds",
+          "Min": 0.5,
+          "Max": 60,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Seconds to clear",
+          "Description": "How long the distortion takes to clear once the storm is over.\nDefault: 8",
+          "Map": "DistortionFadeOutSeconds",
+          "Min": 0.5,
+          "Max": 120,
+          "Step": 0.5
+        },
+        {
+          "Type": "Slider",
+          "Label": "Seconds of aftermath",
+          "Description": "How long a slight warp and a few misplaced patches of land linger after a storm.\nDefault: 45",
+          "Map": "AftermathSeconds",
+          "Min": 1,
+          "Max": 300,
+          "Step": 1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Warp in the aftermath",
+          "Description": "How strong the lingering warp is, compared with the storm itself. 0: none.\nDefault: 0.35",
+          "Map": "AftermathWarp",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Sight lost in a storm",
+          "Description": "How much less far you see in a full-strength storm. 0.5 is half as far, 0 no loss. Needs storms that damage memories, and night and weather on.\nDefault: 0.5",
+          "Map": "StormSightLoss",
+          "Min": 0,
+          "Max": 0.95,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Clarity lost in a storm",
+          "Description": "How much less clearly you remember what you see in a full-strength storm. 0: no loss. Needs storms that damage memories, and night and weather on.\nDefault: 0.6",
+          "Map": "StormClarityLoss",
+          "Min": 0,
+          "Max": 1,
+          "Step": 0.05
+        },
+        {
+          "Type": "Slider",
+          "Label": "Patches lost: light storm",
+          "Description": "How many patches of remembered land a light storm costs you when it ends. 0: none.\nDefault: 3",
+          "Map": "StormScarsLight",
+          "Min": 0,
+          "Max": 30,
+          "Step": 1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Patches lost: medium storm",
+          "Description": "How many patches of remembered land a medium storm costs you when it ends. 0: none.\nDefault: 5",
+          "Map": "StormScarsMedium",
+          "Min": 0,
+          "Max": 30,
+          "Step": 1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Patches lost: heavy storm",
+          "Description": "How many patches of remembered land a heavy storm costs you when it ends. 0: none.\nDefault: 8",
+          "Map": "StormScarsHeavy",
+          "Min": 0,
+          "Max": 30,
+          "Step": 1
+        },
+        {
+          "Type": "Slider",
+          "Label": "Size of lost patches",
+          "Description": "Roughly how many blocks each lost patch reaches out from its middle. They vary in size.\nDefault: 48",
+          "Map": "StormScarRadius",
+          "Min": 8,
+          "Max": 200,
+          "Step": 4
+        },
+        {
+          "Type": "Slider",
+          "Label": "Where patches are lost",
+          "Description": "Patches are only lost within this many blocks of you, and never in land you can see at that moment.\nDefault: 1500",
+          "Map": "StormScarRange",
+          "Min": 100,
+          "Max": 10000,
+          "Step": 100
+        }
+      ]
+    },
+    {
+      "ConfigFile": "enhancedmap.json",
+      "ConfigLabel": "More: map icons",
+      "Description": "Only used while the map has icons, and for the maps you draw then.",
+      "ConfigSide": "Client",
+      "Settings": [
+        {
+          "Type": "Slider",
+          "Label": "Icon size",
+          "Description": "Size of the trees, mountains, grass and other icons. 1 is normal, 2 twice as big.\nDefault: 1",
+          "Map": "SymbolSize",
+          "Min": 0.25,
+          "Max": 4,
+          "Step": 0.25
+        },
+        {
+          "Type": "Slider",
+          "Label": "Number of icons",
+          "Description": "How many icons are drawn. 1 is normal; lower is emptier, higher is fuller.\nDefault: 1",
+          "Map": "SymbolDensity",
+          "Min": 0,
+          "Max": 4,
+          "Step": 0.1
         }
       ]
     }

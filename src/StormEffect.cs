@@ -18,7 +18,7 @@ namespace EnhancedMap
     // distortion each section is drawn instead as a fine grid whose corners are pushed around by a
     // smooth wave field. The field depends only on screen position, so where two sections meet their
     // edges move identically and the map bends as one surface, without seams.
-    public class StormEffect
+    public class StormEffect : IRenderer
     {
         class Speck
         {
@@ -93,7 +93,17 @@ namespace EnhancedMap
         {
             this.capi = capi;
             this.mod = mod;
+            capi.Event.RegisterRenderer(this, EnumRenderStage.Ortho, "enhancedmap-frames");
         }
+
+        // Counts the frames drawn, for what is done once per frame. (Not the world's clock: it stands still while the
+        // game is paused, so every paused frame looked like the same one. The map's sections were then drawn without
+        // the shader set up, leaving it blank, and took new grids each frame without end.)
+        long frameNumber;
+        public long FrameNumber => frameNumber;
+        public double RenderOrder => 0;
+        public int RenderRange => 0;
+        public void OnRenderFrame(float dt, EnumRenderStage stage) => frameNumber++;
 
         void EnsureWhite()
         {
@@ -106,11 +116,15 @@ namespace EnhancedMap
         // Main thread, while the map is drawn, after the terrain and before waypoints
         public void Render(GuiElementMap map, float dt)
         {
+            // A paused game pauses the storm on the map too
+            bool paused = capi.IsGamePaused;
+            if (paused) dt = 0;
+
             float level = mod.DistortionLevel;
             // After a storm a mild warp (and its jerks) lingers while most effects are already gone
             float warpLevel = Math.Max(level, mod.AftermathLevel * mod.Config.AftermathWarp);
             time += dt;
-            UpdateJerk(dt, warpLevel);
+            if (!paused) UpdateJerk(dt, warpLevel);
             if (!jerking)
             {
                 warpTime += dt;
@@ -127,7 +141,7 @@ namespace EnhancedMap
             EnsureWhite();
 
             DrawGrain(map, level, dt);
-            DrawBlackout(map, level, dt);
+            if (!paused) DrawBlackout(map, level, dt);
 
             if (haze > 0)
             {
@@ -137,8 +151,8 @@ namespace EnhancedMap
             }
 
             // Once per frame, though both the minimap and the big map draw
-            long frame = capi.InWorldEllapsedMilliseconds;
-            if (frame != lastSpeckFrame)
+            long frame = frameNumber;
+            if (frame != lastSpeckFrame && !paused)
             {
                 lastSpeckFrame = frame;
                 UpdateSpecks(map, dt, level);
@@ -266,6 +280,16 @@ namespace EnhancedMap
             dy *= SmoothStep(0, margin, sy) * SmoothStep(0, margin, h - sy);
         }
 
+        // How far the warp pushes a point on screen (for the hand-drawn map's symbols, so they ride the
+        // warp with the land under them)
+        public void WarpOffset(GuiElementMap map, float sx, float sy, out float dx, out float dy)
+        {
+            dx = dy = 0;
+            float level = WarpLevel;
+            if (level <= 0) return;
+            Warp(sx - (float)map.Bounds.renderX, sy - (float)map.Bounds.renderY, (float)map.Bounds.InnerWidth, (float)map.Bounds.InnerHeight, level, out dx, out dy);
+        }
+
         // Called for each 3 by 3 chunk section of the vanilla map; returns false when it drew the
         // section itself
         public bool RenderSection(MultiChunkMapComponent component, GuiElementMap map)
@@ -315,7 +339,7 @@ namespace EnhancedMap
             // for each map, and each section only switches the texture (zoomed out, hundreds of
             // sections setting seven values each was much of the game's slowest frames)
             IShaderProgram prog = capi.Render.GetEngineShader(EnumShaderProgram.Gui);
-            long frame = capi.InWorldEllapsedMilliseconds;
+            long frame = frameNumber;
             if (!ReferenceEquals(uniformsFor, map) || uniformsFrame != frame)
             {
                 uniformsFor = map;
@@ -339,7 +363,7 @@ namespace EnhancedMap
         // picture and draw a thin line along the section's border
         Grid TakeGrid(int cells)
         {
-            long frame = capi.InWorldEllapsedMilliseconds;
+            long frame = frameNumber;
             if (frame != gridFrame)
             {
                 gridFrame = frame;
@@ -528,7 +552,7 @@ namespace EnhancedMap
         // redraws them a batch at a time.)
         void DrawBlackout(GuiElementMap map, float level, float dt)
         {
-            long frame = capi.InWorldEllapsedMilliseconds;
+            long frame = frameNumber;
             if (frame != blackoutFrame)
             {
                 blackoutFrame = frame;
@@ -715,6 +739,7 @@ namespace EnhancedMap
 
         public void Dispose()
         {
+            capi.Event.UnregisterRenderer(this, EnumRenderStage.Ortho);
             foreach (var pool in gridPools)
             {
                 foreach (var list in pool.Values) foreach (var grid in list) grid.Ref?.Dispose();

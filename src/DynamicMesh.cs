@@ -19,12 +19,21 @@ namespace EnhancedMap
         readonly int[] copyQuads = new int[Copies];
         int copy;
 
-        public DynamicMesh(int maxQuads)
+        readonly bool colored;
+
+        // colored: each quad has its own color (multiplied in with the shader's applyColor 1)
+        public DynamicMesh(int maxQuads, bool colored = false)
         {
             this.maxQuads = maxQuads;
+            this.colored = colored;
             data = new MeshData();
             data.SetXyz(new float[maxQuads * 4 * 3]);
             data.SetUv(new float[maxQuads * 4 * 2]);
+            if (colored)
+            {
+                data.SetRgba(new byte[maxQuads * 4 * 4]);
+                data.RgbaStatic = false;
+            }
             var indices = new int[maxQuads * 6];
             for (int q = 0; q < maxQuads; q++)
             {
@@ -44,6 +53,27 @@ namespace EnhancedMap
             update.Uv = data.Uv;
             update.XyzStatic = false;
             update.UvStatic = false;
+            if (colored)
+            {
+                update.Rgba = data.Rgba;
+                update.RgbaStatic = false;
+            }
+        }
+
+        public int Count => quads;
+
+        // An upright rectangle with its own texture coordinates and a color (0 to 255 each)
+        public bool AddRect(float x0, float y0, float x1, float y1, float z, float u0, float v0, float u1, float v1, byte r, byte g, byte b, byte a)
+        {
+            if (!colored) return AddRect(x0, y0, x1, y1, z, u0, v0, u1, v1);
+            int v = quads * 4;
+            if (!AddRect(x0, y0, x1, y1, z, u0, v0, u1, v1)) return false;
+            for (int k = 0; k < 4; k++)
+            {
+                int c = (v + k) * 4;
+                data.Rgba[c] = r; data.Rgba[c + 1] = g; data.Rgba[c + 2] = b; data.Rgba[c + 3] = a;
+            }
+            return true;
         }
 
         public void Begin() => quads = 0;
@@ -82,6 +112,23 @@ namespace EnhancedMap
             SetUv(v + 1, bx, by, z, bu, bv);
             SetUv(v + 2, cx, cy, z, cu, cv);
             SetUv(v + 3, dx, dy, z, du, dv);
+            return true;
+        }
+
+        // Any four corners with texture coordinates, all in one color (0 to 255 each)
+        public bool AddQuadUv(float ax, float ay, float au, float av, float bx, float by, float bu, float bv,
+            float cx, float cy, float cu, float cv, float dx, float dy, float du, float dv, float z, byte r, byte g, byte b, byte a)
+        {
+            int v = quads * 4;
+            if (!AddQuadUv(ax, ay, au, av, bx, by, bu, bv, cx, cy, cu, cv, dx, dy, du, dv, z)) return false;
+            if (colored)
+            {
+                for (int k = 0; k < 4; k++)
+                {
+                    int c = (v + k) * 4;
+                    data.Rgba[c] = r; data.Rgba[c + 1] = g; data.Rgba[c + 2] = b; data.Rgba[c + 3] = a;
+                }
+            }
             return true;
         }
 

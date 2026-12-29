@@ -43,10 +43,30 @@ namespace EnhancedMap
         readonly HashSet<FastVec2i> pending = new HashSet<FastVec2i>();
         readonly HashSet<FastVec2i> queuedSet = new HashSet<FastVec2i>();
         readonly Queue<FastVec2i> queue = new Queue<FastVec2i>();
+        // Chunk columns beside land you saw, not seen themselves (yet): drawn as well, so the seen land's edge can fade
+        // into them instead of stopping at the chunk's border
+        readonly HashSet<FastVec2i> beside = new HashSet<FastVec2i>();
 
         readonly Dictionary<FastVec2i, MapPieceDB> toSave = new Dictionary<FastVec2i, MapPieceDB>();
         float passTimer, saveTimer;
-        volatile bool colorAccurate;
+        volatile bool colorAccurate; // the world's own setting
+        volatile bool worldKnown;
+
+        // Whether map pictures are drawn in full color right now
+        public bool FullColor => mod.Recolor.FullColor(colorAccurate);
+
+        // The whole map was drawn again in other colors: land in view gets a fresh picture when next seen
+        public void OnRecolored()
+        {
+            lock (sync) drawn.Clear();
+        }
+
+        // Land on the map in the other colors than those shown now: drawn again while it's loaded, nearest first
+        const float RecolorSeconds = 1;
+        readonly HashSet<FastVec2i> recolor = new HashSet<FastVec2i>();
+        readonly HashSet<FastVec2i> recolored = new HashSet<FastVec2i>(); // tried once per choice
+        bool recoloredTo;
+        float recolorTimer;
 
         public int DrawnThisSession { get; private set; }
 
@@ -58,10 +78,12 @@ namespace EnhancedMap
         }
 
         // Main thread, after the game world is ready
-        public void OnWorldReady()
+        public void OnWorldReady(string memoryFolder, string mapPath)
         {
             string[] privileges = capi.World.Player?.Privileges ?? Array.Empty<string>();
             colorAccurate = capi.World.Config.GetAsBool("colorAccurateWorldmap", false) || Array.IndexOf(privileges, "colorAccurateWorldmap") >= 0;
+            mod.Recolor.OnWorldReady(colorAccurate, memoryFolder, mapPath);
+            worldKnown = true;
         }
 
         // Main thread: every chunk column touching the circle you see is drawn once, then again
@@ -86,6 +108,7 @@ namespace EnhancedMap
                         if (dx * dx + dz * dz > radiusSq) continue;
 
                         var cord = new FastVec2i(cx, cz);
+                        if (beside.Remove(cord) && drawn.Contains(cord)) QueueBeside(cord);
                         if (drawn.Contains(cord) || !queuedSet.Add(cord)) continue;
                         queue.Enqueue(cord);
                     }
@@ -103,6 +126,7 @@ namespace EnhancedMap
                 foreach (long key in chunkKeys)
                 {
                     var cord = new FastVec2i((int)(key >> 32), (int)key);
+                    if (beside.Remove(cord) && drawn.Contains(cord)) QueueBeside(cord);
                     if (drawn.Contains(cord) || !queuedSet.Add(cord)) continue;
                     queue.Enqueue(cord);
                 }
@@ -116,7 +140,11 @@ namespace EnhancedMap
             lock (sync)
             {
                 drawn.Remove(cord);
-                if (reason == EnumChunkDirtyReason.MarkedDirty) changed.Add(cord);
+                if (reason == EnumChunkDirtyReason.MarkedDirty)
+                {
+                    changed.Add(cord);
+                    mod.Recolor?.OnBlocksChanged(cord);
+                }
                 else if (pending.Remove(cord) && queuedSet.Add(cord)) queue.Enqueue(cord);
             }
         }
@@ -126,8 +154,16 @@ namespace EnhancedMap
         {
             if (chunkLayer == null || mapSink.IsShuttingDown) return;
 
+            mod.Recolor?.OffThreadTick(chunkLayer);
+            mod.Ground?.OffThreadTick();
             passTimer += dt;
             saveTimer += dt;
+            recolorTimer += dt;
+            if (recolorTimer >= RecolorSeconds)
+            {
+                recolorTimer = 0;
+                QueueRecolor();
+            }
             if (passTimer >= PassSeconds)
             {
                 passTimer = 0;
@@ -137,6 +173,34 @@ namespace EnhancedMap
             {
                 saveTimer = 0;
                 Save(chunkLayer);
+            }
+        }
+
+        void QueueRecolor()
+        {
+            if (!worldKnown || mod.Masker == null || mod.Store == null) return;
+            bool full = FullColor;
+            if (full != recoloredTo)
+            {
+                recoloredTo = full;
+                recolored.Clear();
+                lock (sync) drawn.Clear(); // land off the map is drawn again when next seen
+            }
+            List<FastVec2i> wrong = mod.Masker.PiecesIn(brown: full);
+            if (wrong == null) return;
+            wrong.RemoveAll(cord => recolored.Contains(cord) || capi.World.BlockAccessor.GetMapChunk(cord.X, cord.Y) == null);
+            if (wrong.Count == 0) return;
+            int px = mod.PlayerChunkX, pz = mod.PlayerChunkZ;
+            wrong.Sort((a, b) => Far(a).CompareTo(Far(b)));
+            long Far(FastVec2i c) => (long)(c.X - px) * (c.X - px) + (long)(c.Y - pz) * (c.Y - pz);
+            lock (sync)
+            {
+                foreach (FastVec2i cord in wrong)
+                {
+                    recolored.Add(cord);
+                    recolor.Add(cord);
+                    if (queuedSet.Add(cord)) queue.Enqueue(cord);
+                }
             }
         }
 
@@ -164,21 +228,41 @@ namespace EnhancedMap
                     continue;
                 }
 
-                bool blocksChanged;
+                bool blocksChanged, recoloring;
                 lock (sync)
                 {
                     drawn.Add(cord);
+                    if (!beside.Contains(cord)) QueueBeside(cord);
                     pending.Remove(cord);
                     blocksChanged = changed.Remove(cord);
+                    recoloring = recolor.Remove(cord);
                     toSave[cord] = new MapPieceDB { Pixels = pixels };
                 }
                 DrawnThisSession++;
                 mod.MarkExplored(cord.X, cord.Y);
+                // The ground's height and kinds of land too, for the fantasy map (again after blocks change)
+                if (mod.Heights != null && mod.RecordsLand && (blocksChanged || mod.Heights.NeedsCapture(cord.X, cord.Y)) && mod.Heights.Capture(capi, cord.X, cord.Y) && mod.Config.NeedsLand())
+                    mod.Masker?.InvalidateAround(cord);
 
-                // Its blocks changed and vanilla's display still holds the older picture: replace it
+                // Its blocks (or the map's colors) changed and vanilla's display still holds the older picture: replace it
                 // (this passes through the fading like any picture vanilla loads). A chunk that only
                 // loaded is left to vanilla, which draws it itself when it is on screen.
-                if (blocksChanged && IsShown(chunkLayer, cord)) LoadFromChunkPixels(chunkLayer, cord, pixels);
+                if ((blocksChanged || recoloring) && IsShown(chunkLayer, cord)) LoadFromChunkPixels(chunkLayer, cord, pixels);
+            }
+        }
+
+        // (holding sync)
+        void QueueBeside(FastVec2i cord)
+        {
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var near = new FastVec2i(cord.X + dx, cord.Y + dz);
+                    if (mod.Explored.ContainsKey(EnhancedMapModSystem.ChunkKey(near.X, near.Y)) || drawn.Contains(near) || !queuedSet.Add(near)) continue;
+                    beside.Add(near);
+                    queue.Enqueue(near);
+                }
             }
         }
 

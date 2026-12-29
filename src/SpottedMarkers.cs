@@ -77,6 +77,9 @@ namespace EnhancedMap
 
         public int Count => records.Count;
 
+        // Whether a waypoint is one of your spotted markers (main thread)
+        public bool IsSpotted(string guid) => guid != null && records.Any(r => r.Guid == guid);
+
         public SpottedMarkers(ICoreClientAPI capi, EnhancedMapModSystem mod)
         {
             this.capi = capi;
@@ -331,10 +334,10 @@ namespace EnhancedMap
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                File.WriteAllLines(FilePath, new[] { "next\t" + nextColor }.Concat(records.Select(r => string.Join('\t', r.Guid, r.Icon, r.Title,
+                SafeFile.Write(FilePath, string.Join('\n', new[] { "next\t" + nextColor }.Concat(records.Select(r => string.Join('\t', r.Guid, r.Icon, r.Title,
                     r.X.ToString("R", CultureInfo.InvariantCulture), r.Y.ToString("R", CultureInfo.InvariantCulture),
                     r.Z.ToString("R", CultureInfo.InvariantCulture), r.Created.ToString("R", CultureInfo.InvariantCulture),
-                    r.Color.ToString(CultureInfo.InvariantCulture)))));
+                    r.Color.ToString(CultureInfo.InvariantCulture))))) + "\n");
             }
             catch (Exception e)
             {

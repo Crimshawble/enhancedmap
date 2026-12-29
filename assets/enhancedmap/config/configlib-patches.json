@@ -16,7 +16,52 @@
         "Map lite",
         "Custom"
       ],
-      "comment": "Full: the whole Enhanced Map experience. No Fade: the same, but memories only fade down to a sketch of the land and stay there, and markers never disappear. Lite: everything except line of sight (you see in a simple circle). Map: nothing is forgotten, but only what you can actually see gets mapped. Map lite: the game's own map with soft, rounded edges. Custom: use the switches below instead."
+      "comment": "Sets most of the mod at once.\n- Full: everything on.\n- No Fade: land stops fading at a sketch.\n- Lite: no line of sight, you see in a circle.\n- Map: nothing you've seen is ever forgotten.\n- Map lite: the game's map with soft edges.\n- Custom: use the Custom switches below.\n\nDefault: Full"
+    },
+    {
+      "type": "string",
+      "code": "MapStyle",
+      "ingui": "Map style",
+      "default": "Detailed to sketch",
+      "clientSide": true,
+      "values": [
+        "Detailed to sketch",
+        "Detailed",
+        "Simple"
+      ],
+      "comment": "How seen land is drawn, with any preset.\n- Detailed to sketch: fades into a soft sketch.\n- Detailed: always the detailed map.\n- Simple: parchment with little drawn icons.\n\nForgotten land darkens away in each.\nDefault: Detailed to sketch"
+    },
+    {
+      "type": "string",
+      "code": "MapColors",
+      "ingui": "Map colors",
+      "default": "Match world",
+      "clientSide": true,
+      "values": [
+        "Match world",
+        "Medieval",
+        "Full color",
+        "Atlas",
+        "Heights",
+        "Color-blind friendly"
+      ],
+      "comment": "You can switch while you play.\n- Match world: whatever this world is set to.\n- Medieval: the game's default map.\n- Full color: the game's color-accurate map.\n- Atlas: bright, like a printed atlas.\n- Heights: green lowlands up to red peaks.\n- Color-blind friendly: easier to tell apart.\n\nFull color needs the server to allow it. The Simple map softens the last three and stays plain parchment with the others.\nDefault: Match world"
+    },
+    {
+      "type": "string",
+      "code": "MapIcons",
+      "ingui": "Map icons",
+      "default": "Match map style",
+      "clientSide": true,
+      "values": [
+        "Match map style",
+        "None",
+        "Colorized",
+        "Ink and hatching",
+        "Watercolor",
+        "Storybook"
+      ],
+      "comment": "Little drawn trees, mountains and more.\n- Match map style: ink on Simple, else none.\n- None: no icons.\n- Colorized: simple shapes, ink outlines.\n- Ink and hatching: like an old map.\n- Watercolor: soft colors, thin pen lines.\n- Storybook: bright colors, thick outlines.\n\nDefault: Match map style"
     },
     {
       "type": "string",
@@ -30,7 +75,7 @@
         "Memory off",
         "Clean vanilla map"
       ],
-      "comment": "Memory on: you remember what you see, and memories fade unless you return. Fade to a sketch: memories fade only down to a sketch of the land and stay there. Memory off: you remember what you see, and nothing ever fades. Clean vanilla map: the game's own map, with soft, rounded edges instead of chunk squares. Only used with the Custom preset."
+      "comment": "- Memory on: land fades unless you return.\n- Fade to a sketch: stops fading at a sketch.\n- Memory off: nothing ever fades.\n- Clean vanilla map: soft edges, nothing else.\n\nOnly used with the Custom preset.\nDefault: Memory on"
     },
     {
       "type": "boolean",
@@ -38,7 +83,7 @@
       "ingui": "Line of sight (Custom)",
       "default": true,
       "clientSide": true,
-      "comment": "Only land actually in view is remembered: ridges, forests and walls block your sight. Only used with the Custom preset."
+      "comment": "Only land actually in view is remembered: ridges, forests and walls block your sight.\nOnly used with the Custom preset.\nDefault: on"
     },
     {
       "type": "boolean",
@@ -46,7 +91,7 @@
       "ingui": "Far land hazier (Custom)",
       "default": true,
       "clientSide": true,
-      "comment": "Land seen from far away is remembered blurred, and from high ground you catch a far glimpse beyond your normal sight. Only used with the Custom preset."
+      "comment": "Land seen from far away is remembered less clearly, and from high ground you catch a far glimpse beyond your normal sight.\nOnly used with the Custom preset.\nDefault: on"
     },
     {
       "type": "boolean",
@@ -54,7 +99,7 @@
       "ingui": "Night and weather (Custom)",
       "default": true,
       "clientSide": true,
-      "comment": "Night, fog, rain and snow limit how far and how clearly you see. Only used with the Custom preset."
+      "comment": "Night, fog, rain and snow limit how far and how clearly you see.\nOnly used with the Custom preset.\nDefault: on"
     },
     {
       "type": "boolean",
@@ -62,7 +107,7 @@
       "ingui": "Distance fading (Custom)",
       "default": true,
       "clientSide": true,
-      "comment": "The farther you travel from a place, the faster you forget it. Only used with the Custom preset."
+      "comment": "The farther you travel from a place, the faster you forget it.\nOnly used with the Custom preset.\nDefault: on"
     },
     {
       "type": "float",
@@ -75,7 +120,7 @@
         "max": 30,
         "step": 0.5
       },
-      "comment": "In-game days a place you passed once stays clear before your memory of it starts to fail. Time spent somewhere adds to this, and enough time locks a place in for good."
+      "comment": "In-game days a place you passed once stays clear before your memory of it starts to fail. Time spent somewhere adds to this, and enough time locks a place in for good.\nDefault: 3"
     },
     {
       "type": "float",
@@ -88,7 +133,7 @@
         "max": 30,
         "step": 0.5
       },
-      "comment": "In-game days a failing memory takes to lose its detail, turn into a sketch, darken and disappear."
+      "comment": "In-game days a failing memory takes to lose its detail, turn into a sketch, darken and disappear.\nDefault: 3"
     },
     {
       "type": "float",
@@ -101,7 +146,7 @@
         "max": 256,
         "step": 8
       },
-      "comment": "Blocks around you that you see and remember when standing on level ground."
+      "comment": "Blocks around you that you see and remember when standing on level ground.\nDefault: 64"
     },
     {
       "type": "float",
@@ -114,7 +159,7 @@
         "max": 6,
         "step": 0.5
       },
-      "comment": "How much farther you see for each block you stand above the land around you, on a hill or a tree."
+      "comment": "How much farther you see for each block you stand above the land around you, on a hill or a tree.\nDefault: 2"
     },
     {
       "type": "float",
@@ -127,7 +172,7 @@
         "max": 512,
         "step": 16
       },
-      "comment": "The farthest you can see, however high you climb."
+      "comment": "The farthest you can see, however high you climb.\nDefault: 256"
     },
     {
       "type": "integer",
@@ -140,7 +185,7 @@
         "max": 100,
         "step": 1
       },
-      "comment": "How many spotted markers (the I key) are kept at once; the oldest goes when a new one is added. Markers you edit become your own waypoints and don't count. 0 switches spotted markers off."
+      "comment": "How many spotted markers (the I key) are kept at once; the oldest goes when a new one is added. Markers you edit become your own waypoints and don't count. 0 switches spotted markers off.\nDefault: 20"
     },
     {
       "type": "boolean",
@@ -148,7 +193,7 @@
       "ingui": "Temporal storm effects",
       "default": true,
       "clientSide": true,
-      "comment": "The map warps, turns rust-red and fills with dust during temporal storms and when your stability is low, and your map goes haywire: land shifts, forgotten places flicker back, and markers drift."
+      "comment": "The map warps, turns rust-red and fills with dust during temporal storms and when your stability is low, and your map goes haywire: land shifts, forgotten places flicker back, and markers drift.\nDefault: on"
     },
     {
       "type": "boolean",
@@ -156,7 +201,833 @@
       "ingui": "Storms damage memories",
       "default": true,
       "clientSide": true,
-      "comment": "During a temporal storm you see less far and remember it blurred, and when a storm ends a few patches of what you remember are lost. Places locked in for good and landmarks are never touched."
+      "comment": "During a temporal storm you see less far and remember it less clearly, and when a storm ends a few patches of what you remember are lost. Places locked in for good and landmarks are never touched.\nDefault: on"
+    },
+    {
+      "type": "boolean",
+      "code": "SeparateWorldSettings",
+      "ingui": "Separate settings for each world",
+      "default": true,
+      "clientSide": true,
+      "comment": "On: each world keeps its own settings, and a new world starts with the ones you used last. Off: every world shares the same settings. This switch itself counts for all worlds.\nDefault: on"
+    },
+    {
+      "type": "separator",
+      "title": "More: seeing",
+      "collapsible": true
+    },
+    {
+      "type": "boolean",
+      "code": "DrawSeenLand",
+      "ingui": "Map land with the map closed",
+      "default": true,
+      "clientSide": true,
+      "comment": "On: land you see is added to the map even while the big map and the minimap are both closed. Off: only while one of them is open, as in the normal game.\nDefault: on"
+    },
+    {
+      "type": "float",
+      "code": "NearSightRadius",
+      "ingui": "Precise sight distance",
+      "default": 48,
+      "clientSide": true,
+      "range": {
+        "min": 16,
+        "max": 128,
+        "step": 8
+      },
+      "comment": "Within this many blocks, line of sight checks every block, so walls and trees hide what's behind them. Farther out it only follows the shape of the land. Higher is more exact but more work for your computer.\nDefault: 48"
+    },
+    {
+      "type": "float",
+      "code": "SightBumpTolerance",
+      "ingui": "Bumps you can see past",
+      "default": 1.5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 6,
+        "step": 0.5
+      },
+      "comment": "In the distance, bumps lower than this many blocks don't hide the land behind them. Higher: you see past small rises. Lower: small rises block your view.\nDefault: 1.5"
+    },
+    {
+      "type": "float",
+      "code": "LineOfSightBudget",
+      "ingui": "Line of sight processor limit",
+      "default": 0.05,
+      "clientSide": true,
+      "range": {
+        "min": 0.01,
+        "max": 0.5,
+        "step": 0.01
+      },
+      "comment": "The most of one processor core that line of sight may use, as a share: 0.05 is 5%. On a slow computer its updates come less often instead of slowing the game. Raise it if the map uncovers in steps.\nDefault: 0.05"
+    },
+    {
+      "type": "float",
+      "code": "OuterHalfFamiliaritySpeed",
+      "ingui": "Learning land at a distance",
+      "default": 0.5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How fast you get to know land in the outer half of your sight, compared with land close by. 0.5 is half as fast, 1 the same, 0 not at all.\nDefault: 0.5"
+    },
+    {
+      "type": "float",
+      "code": "UndergroundDepth",
+      "ingui": "Depth that counts as underground",
+      "default": 6,
+      "clientSide": true,
+      "range": {
+        "min": 2,
+        "max": 32,
+        "step": 1
+      },
+      "comment": "How many blocks below the land around you, out of the sunlight, you have to be before you count as underground, where you don't see the land above.\nDefault: 6"
+    },
+    {
+      "type": "separator",
+      "title": "More: far-off land",
+      "collapsible": true
+    },
+    {
+      "type": "float",
+      "code": "SharpShareOfRadius",
+      "ingui": "Share of your sight that's sharp",
+      "default": 0.35,
+      "clientSide": true,
+      "range": {
+        "min": 0.05,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How much of your sight is remembered in full detail; past it, land gets hazier the farther away it is. 0.35 is about the nearest third. 1: everything in your normal sight is sharp.\nDefault: 0.35"
+    },
+    {
+      "type": "float",
+      "code": "FarSightMultiplier",
+      "ingui": "Reach of the far glimpse",
+      "default": 2,
+      "clientSide": true,
+      "range": {
+        "min": 1,
+        "max": 6,
+        "step": 0.25
+      },
+      "comment": "How far beyond your normal sight you catch a hazy glimpse of the land: 2 is twice as far. 1 switches it off. Never farther than your view distance.\nDefault: 2"
+    },
+    {
+      "type": "float",
+      "code": "FarthestHaze",
+      "ingui": "Haziness of the farthest land",
+      "default": 0.8,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 0.95,
+        "step": 0.05
+      },
+      "comment": "How faded the farthest land looks the moment you see it. 0: sharp. 0.5: a sketch. 0.7: only the big shapes. 0.8: a dark sketch.\nDefault: 0.8"
+    },
+    {
+      "type": "float",
+      "code": "FarClearTimeShare",
+      "ingui": "How long far land stays clear",
+      "default": 0.5,
+      "clientSide": true,
+      "range": {
+        "min": 0.05,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How long the farthest land stays as you saw it before it starts to fade, compared with land near you. 0.5 is half as long, 1 the same.\nDefault: 0.5"
+    },
+    {
+      "type": "float",
+      "code": "SharpeningPerHourLooking",
+      "ingui": "Sharpening while you stand and look",
+      "default": 0.5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 3,
+        "step": 0.1
+      },
+      "comment": "Standing still and looking at a view slowly makes your memory of it clearer. This is how much per in-game hour; higher is quicker. 0 switches it off.\nDefault: 0.5"
+    },
+    {
+      "type": "float",
+      "code": "MaxLookoutSharpening",
+      "ingui": "Most a view can sharpen",
+      "default": 0.3,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "The most that standing and looking can clear up a view, from 0 (not at all) to 1 (completely). Night and weather still limit it.\nDefault: 0.3"
+    },
+    {
+      "type": "boolean",
+      "code": "HighLandFromAfar",
+      "ingui": "Mountains from afar",
+      "default": true,
+      "clientSide": true,
+      "comment": "Mountains and other high land in view show faintly on the map from very far away, out to your view distance. Also needs line of sight (the Full and No Fade presets, or Custom).\nDefault: on"
+    },
+    {
+      "type": "float",
+      "code": "HighLandRise",
+      "ingui": "Height to show from afar",
+      "default": 12,
+      "clientSide": true,
+      "range": {
+        "min": 2,
+        "max": 60,
+        "step": 2
+      },
+      "comment": "How many blocks above your eyes land has to rise to show from very far away. Lower: hills show too. Higher: only real mountains.\nDefault: 12"
+    },
+    {
+      "type": "float",
+      "code": "HighLandFullRise",
+      "ingui": "Height to show clearest from afar",
+      "default": 60,
+      "clientSide": true,
+      "range": {
+        "min": 20,
+        "max": 200,
+        "step": 10
+      },
+      "comment": "Land rising this many blocks above your eyes shows as clearly as land that far away can. Keep it above the height to show from afar.\nDefault: 60"
+    },
+    {
+      "type": "float",
+      "code": "HighLandClarity",
+      "ingui": "Clarity of the lowest far hills",
+      "default": 0.2,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How clearly land just high enough to show from afar is remembered. 0: a dark sketch. 1: sharp.\nDefault: 0.2"
+    },
+    {
+      "type": "float",
+      "code": "HighLandFullClarity",
+      "ingui": "Clarity of the highest far peaks",
+      "default": 0.45,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How clearly the highest far-off peaks are remembered. 0: a dark sketch. 1: sharp.\nDefault: 0.45"
+    },
+    {
+      "type": "separator",
+      "title": "More: night and weather",
+      "collapsible": true
+    },
+    {
+      "type": "float",
+      "code": "NightSightShare",
+      "ingui": "Sight on the darkest night",
+      "default": 0.06,
+      "clientSide": true,
+      "range": {
+        "min": 0.01,
+        "max": 1,
+        "step": 0.01
+      },
+      "comment": "How far you see on a pitch-black night without a light, compared with day. 0.06 is about 4 blocks, 1 the same as day.\nDefault: 0.06"
+    },
+    {
+      "type": "float",
+      "code": "MoonlitNightSightShare",
+      "ingui": "Sight under a full moon",
+      "default": 0.4,
+      "clientSide": true,
+      "range": {
+        "min": 0.05,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How far you see at night under a full moon, compared with day. Heavy clouds hide the moon.\nDefault: 0.4"
+    },
+    {
+      "type": "float",
+      "code": "NightClarity",
+      "ingui": "Clarity at night",
+      "default": 0.6,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How clearly you remember what you see on the darkest night. 1: as clearly as by day. Lower: sketchier.\nDefault: 0.6"
+    },
+    {
+      "type": "float",
+      "code": "PrecipitationClarity",
+      "ingui": "Clarity in rain and snow",
+      "default": 0.7,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How clearly you remember what you see in the heaviest rain or snow. 1: as clearly as in dry weather. Lower: sketchier.\nDefault: 0.7"
+    },
+    {
+      "type": "float",
+      "code": "LanternSightRadius",
+      "ingui": "Sight by lantern",
+      "default": 28,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 64,
+        "step": 1
+      },
+      "comment": "How many blocks around you a large lantern lets you see clearly at night, in your hand or placed next to you. A torch reaches a bit over half as far.\nDefault: 28"
+    },
+    {
+      "type": "separator",
+      "title": "More: remembering and forgetting",
+      "collapsible": true
+    },
+    {
+      "type": "float",
+      "code": "ExtraDaysPerHourOfFamiliarity",
+      "ingui": "Extra days per hour spent nearby",
+      "default": 0.5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 5,
+        "step": 0.1
+      },
+      "comment": "Every in-game hour you spend near a place keeps it clear this many days longer.\nDefault: 0.5"
+    },
+    {
+      "type": "float",
+      "code": "LockInHours",
+      "ingui": "Hours to remember a place for good",
+      "default": 48,
+      "clientSide": true,
+      "range": {
+        "min": 4,
+        "max": 240,
+        "step": 4
+      },
+      "comment": "Once you've spent this many in-game hours near a place, you never forget it. Lower: places are locked in sooner.\nDefault: 48"
+    },
+    {
+      "type": "float",
+      "code": "FamiliarityKeptWhenForgotten",
+      "ingui": "Familiarity kept after forgetting",
+      "default": 0.25,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How much of your time spent at a place still counts once you've forgotten it, so coming back is a head start. 0: nothing, you start over. 1: all of it.\nDefault: 0.25"
+    },
+    {
+      "type": "float",
+      "code": "GhostStrength",
+      "ingui": "How soon fading shows",
+      "default": 0.45,
+      "clientSide": true,
+      "range": {
+        "min": 0.05,
+        "max": 0.95,
+        "step": 0.05
+      },
+      "comment": "How faded a memory gets right at the start of fading, before it lingers and then goes. Lower: it keeps its detail for longer. Higher: it turns into a sketch almost at once.\nDefault: 0.45"
+    },
+    {
+      "type": "float",
+      "code": "NoFadeStopsAt",
+      "ingui": "Where No Fade stops",
+      "default": 0.6,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 0.95,
+        "step": 0.05
+      },
+      "comment": "How far memories fade with the No Fade preset (or Fade to a sketch), where they then stay. 0: no fading at all. 0.6: a simple sketch. Higher: simpler and darker.\nDefault: 0.6"
+    },
+    {
+      "type": "float",
+      "code": "DistanceFadingStartsAt",
+      "ingui": "Distance fading starts at",
+      "default": 500,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 5000,
+        "step": 100
+      },
+      "comment": "Places closer to you than this many blocks are forgotten at the normal speed; farther away, faster. Used while distance fading is on: the Full, No Fade and Lite presets, or Custom.\nDefault: 500"
+    },
+    {
+      "type": "float",
+      "code": "DistanceFadingFullAt",
+      "ingui": "Distance fading at its fullest",
+      "default": 3000,
+      "clientSide": true,
+      "range": {
+        "min": 500,
+        "max": 20000,
+        "step": 500
+      },
+      "comment": "Places this many blocks away or more are forgotten at the full extra speed. Keep it above the distance where distance fading starts.\nDefault: 3000"
+    },
+    {
+      "type": "float",
+      "code": "FarForgettingSpeed",
+      "ingui": "Forgetting speed far away",
+      "default": 3,
+      "clientSide": true,
+      "range": {
+        "min": 1,
+        "max": 10,
+        "step": 0.5
+      },
+      "comment": "How many times faster the farthest places are forgotten. 3 is three times as fast, 1 no difference.\nDefault: 3"
+    },
+    {
+      "type": "float",
+      "code": "WaypointHideAt",
+      "ingui": "When markers disappear",
+      "default": 0.9,
+      "clientSide": true,
+      "range": {
+        "min": 0.1,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How forgotten a place must be before its waypoints and other markers disappear. 1: only when it's completely gone. Lower: sooner. Nothing disappears with the No Fade, Map and Map lite presets.\nDefault: 0.9"
+    },
+    {
+      "type": "float",
+      "code": "EdgeRoughness",
+      "ingui": "Raggedness of the edges",
+      "default": 6,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 16,
+        "step": 1
+      },
+      "comment": "How ragged the edges of remembered land are, in blocks. 0: smooth. Higher: more ragged.\nDefault: 6"
+    },
+    {
+      "type": "float",
+      "code": "FirstInstallGraceDays",
+      "ingui": "Grace days in an existing world",
+      "default": 7,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 60,
+        "step": 1
+      },
+      "comment": "In a world you explored before adding Enhanced Map, how many in-game days everything already on your map stays clear. Only counts the first time you load that world with the mod.\nDefault: 7"
+    },
+    {
+      "type": "separator",
+      "title": "More: landmarks and markers",
+      "collapsible": true
+    },
+    {
+      "type": "float",
+      "code": "LandmarkFamiliaritySpeed",
+      "ingui": "Learning landmarks",
+      "default": 3,
+      "clientSide": true,
+      "range": {
+        "min": 1,
+        "max": 10,
+        "step": 0.5
+      },
+      "comment": "How many times faster you get to know ruins and traders than ordinary land.\nDefault: 3"
+    },
+    {
+      "type": "float",
+      "code": "LandmarkFamiliarityKeptWhenForgotten",
+      "ingui": "Familiarity kept with landmarks",
+      "default": 1,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How much of your time spent at a ruin or trader still counts once you've forgotten it. 1: all of it, so repeat visits add up until you remember it for good. 0: you start over.\nDefault: 1"
+    },
+    {
+      "type": "float",
+      "code": "TraderLandmarkRadius",
+      "ingui": "Land around a trader",
+      "default": 16,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 64,
+        "step": 4
+      },
+      "comment": "How many blocks around a trader count as part of the landmark.\nDefault: 16"
+    },
+    {
+      "type": "float",
+      "code": "TraderVisitBonusHours",
+      "ingui": "Bonus for visiting a trader",
+      "default": 8,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 48,
+        "step": 1
+      },
+      "comment": "Each new visit to a trader counts as this many extra hours spent there.\nDefault: 8"
+    },
+    {
+      "type": "float",
+      "code": "TraderNewVisitAfterDays",
+      "ingui": "Days between trader visits",
+      "default": 2,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 30,
+        "step": 0.5
+      },
+      "comment": "How many in-game days you have to be away before coming back counts as a new visit to a trader.\nDefault: 2"
+    },
+    {
+      "type": "float",
+      "code": "SpotSnapDegrees",
+      "ingui": "Aiming at landmarks",
+      "default": 2.5,
+      "clientSide": true,
+      "range": {
+        "min": 0.5,
+        "max": 15,
+        "step": 0.5
+      },
+      "comment": "How close to a ruin or trader camp you have to aim to mark it with the I key, in degrees. Higher is more forgiving. Aim wide of it and you get a plain marker.\nDefault: 2.5"
+    },
+    {
+      "type": "float",
+      "code": "SpotVisitRadius",
+      "ingui": "Reaching a spotted marker",
+      "default": 24,
+      "clientSide": true,
+      "range": {
+        "min": 4,
+        "max": 128,
+        "step": 4
+      },
+      "comment": "A spotted marker goes away once you're within this many blocks of it.\nDefault: 24"
+    },
+    {
+      "type": "separator",
+      "title": "More: maps you read and draw",
+      "collapsible": true
+    },
+    {
+      "type": "float",
+      "code": "MapReadRadius",
+      "ingui": "Land around a location map's marker",
+      "default": 24,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 200,
+        "step": 4
+      },
+      "comment": "Reading a location map or letter brings back this many blocks around the place it marks.\nDefault: 24"
+    },
+    {
+      "type": "float",
+      "code": "PaperMapRefreshesTo",
+      "ingui": "How clearly your own maps bring land back",
+      "default": 0.6,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 0.95,
+        "step": 0.05
+      },
+      "comment": "How clear land becomes when you read a map you drew. 0: fully clear. 0.6: a simple sketch. Higher: fainter. Never clearer than the drawing itself.\nDefault: 0.6"
+    },
+    {
+      "type": "float",
+      "code": "PaperMapReadSeconds",
+      "ingui": "Seconds of reading a map",
+      "default": 1.5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 10,
+        "step": 0.5
+      },
+      "comment": "How long you have to keep your own map open before it brings its land back, in real seconds.\nDefault: 1.5"
+    },
+    {
+      "type": "separator",
+      "title": "More: storms",
+      "collapsible": true
+    },
+    {
+      "type": "float",
+      "code": "StormDistortionStrength",
+      "ingui": "Strength of storms",
+      "default": 1,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 2,
+        "step": 0.1
+      },
+      "comment": "How strongly storms distort the map. 1 is normal, 0.5 half, 0 not at all.\nDefault: 1"
+    },
+    {
+      "type": "float",
+      "code": "DistortionStartsBelowStability",
+      "ingui": "Stability where the map distorts",
+      "default": 0.5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "The map starts to distort when your temporal stability drops below this: 0.5 is half. 0: low stability never does.\nDefault: 0.5"
+    },
+    {
+      "type": "float",
+      "code": "StabilityDistortionStrength",
+      "ingui": "Strength from low stability",
+      "default": 0.4,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How strongly the map distorts when your stability is completely gone, with no storm. 1 is as bad as the worst storm.\nDefault: 0.4"
+    },
+    {
+      "type": "boolean",
+      "code": "StormSpecks",
+      "ingui": "Dust",
+      "default": true,
+      "clientSide": true,
+      "comment": "Dust blowing over the map while it's distorted.\nDefault: on"
+    },
+    {
+      "type": "float",
+      "code": "DistortionRecoverySeconds",
+      "ingui": "Seconds to build up",
+      "default": 60,
+      "clientSide": true,
+      "range": {
+        "min": 1,
+        "max": 300,
+        "step": 1
+      },
+      "comment": "How long the map takes to go from calm to fully distorted.\nDefault: 60"
+    },
+    {
+      "type": "float",
+      "code": "StormColorFadeInSeconds",
+      "ingui": "Seconds for the red to come on",
+      "default": 4,
+      "clientSide": true,
+      "range": {
+        "min": 0.5,
+        "max": 60,
+        "step": 0.5
+      },
+      "comment": "How long the rust-red color takes to appear once a storm starts.\nDefault: 4"
+    },
+    {
+      "type": "float",
+      "code": "DistortionFadeOutSeconds",
+      "ingui": "Seconds to clear",
+      "default": 8,
+      "clientSide": true,
+      "range": {
+        "min": 0.5,
+        "max": 120,
+        "step": 0.5
+      },
+      "comment": "How long the distortion takes to clear once the storm is over.\nDefault: 8"
+    },
+    {
+      "type": "float",
+      "code": "AftermathSeconds",
+      "ingui": "Seconds of aftermath",
+      "default": 45,
+      "clientSide": true,
+      "range": {
+        "min": 1,
+        "max": 300,
+        "step": 1
+      },
+      "comment": "How long a slight warp and a few misplaced patches of land linger after a storm.\nDefault: 45"
+    },
+    {
+      "type": "float",
+      "code": "AftermathWarp",
+      "ingui": "Warp in the aftermath",
+      "default": 0.35,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How strong the lingering warp is, compared with the storm itself. 0: none.\nDefault: 0.35"
+    },
+    {
+      "type": "float",
+      "code": "StormSightLoss",
+      "ingui": "Sight lost in a storm",
+      "default": 0.5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 0.95,
+        "step": 0.05
+      },
+      "comment": "How much less far you see in a full-strength storm. 0.5 is half as far, 0 no loss. Needs storms that damage memories, and night and weather on.\nDefault: 0.5"
+    },
+    {
+      "type": "float",
+      "code": "StormClarityLoss",
+      "ingui": "Clarity lost in a storm",
+      "default": 0.6,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "comment": "How much less clearly you remember what you see in a full-strength storm. 0: no loss. Needs storms that damage memories, and night and weather on.\nDefault: 0.6"
+    },
+    {
+      "type": "integer",
+      "code": "StormScarsLight",
+      "ingui": "Patches lost: light storm",
+      "default": 3,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 30,
+        "step": 1
+      },
+      "comment": "How many patches of remembered land a light storm costs you when it ends. 0: none.\nDefault: 3"
+    },
+    {
+      "type": "integer",
+      "code": "StormScarsMedium",
+      "ingui": "Patches lost: medium storm",
+      "default": 5,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 30,
+        "step": 1
+      },
+      "comment": "How many patches of remembered land a medium storm costs you when it ends. 0: none.\nDefault: 5"
+    },
+    {
+      "type": "integer",
+      "code": "StormScarsHeavy",
+      "ingui": "Patches lost: heavy storm",
+      "default": 8,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 30,
+        "step": 1
+      },
+      "comment": "How many patches of remembered land a heavy storm costs you when it ends. 0: none.\nDefault: 8"
+    },
+    {
+      "type": "float",
+      "code": "StormScarRadius",
+      "ingui": "Size of lost patches",
+      "default": 48,
+      "clientSide": true,
+      "range": {
+        "min": 8,
+        "max": 200,
+        "step": 4
+      },
+      "comment": "Roughly how many blocks each lost patch reaches out from its middle. They vary in size.\nDefault: 48"
+    },
+    {
+      "type": "float",
+      "code": "StormScarRange",
+      "ingui": "Where patches are lost",
+      "default": 1500,
+      "clientSide": true,
+      "range": {
+        "min": 100,
+        "max": 10000,
+        "step": 100
+      },
+      "comment": "Patches are only lost within this many blocks of you, and never in land you can see at that moment.\nDefault: 1500"
+    },
+    {
+      "type": "separator",
+      "title": "More: map icons",
+      "collapsible": true
+    },
+    {
+      "type": "float",
+      "code": "SymbolSize",
+      "ingui": "Icon size",
+      "default": 1,
+      "clientSide": true,
+      "range": {
+        "min": 0.25,
+        "max": 4,
+        "step": 0.25
+      },
+      "comment": "Size of the trees, mountains, grass and other icons. 1 is normal, 2 twice as big.\nDefault: 1"
+    },
+    {
+      "type": "float",
+      "code": "SymbolDensity",
+      "ingui": "Number of icons",
+      "default": 1,
+      "clientSide": true,
+      "range": {
+        "min": 0,
+        "max": 4,
+        "step": 0.1
+      },
+      "comment": "How many icons are drawn. 1 is normal; lower is emptier, higher is fuller.\nDefault: 1"
     }
   ]
 }

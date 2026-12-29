@@ -6,59 +6,56 @@ namespace EnhancedMap
     // Paints how a fading memory looks, by its cover (0 clear to 1 gone; land seen from far away
     // starts partway along). In order:
     //   clear: the map as it is;
-    //   sketch: the detail fades into flat patches of each kind of land (sorted by the world's
-    //     LandPalette, colored with the land's own average color there) and inked borders fade in;
-    //   simpler, then simplest: small patches merge away until only the big shapes are left;
+    //   sketch: the detail gives way to calm patches of color with inked shorelines (PlainSketch);
     //   all the while darkening steadily into the map's dark background, so how dark a place
     //   looks tells how far it is forgotten;
     //   gone.
-    // Works on one chunk picture at a time, reading a margin from the neighboring chunks so the
-    // blurs and the sorting have no seams at chunk borders.
+    // Works on one chunk picture at a time, reading a margin from the neighboring chunks so there are no
+    // seams at chunk borders.
     public static class GhostPainter
     {
-        const int Size = 32;
-        const int Margin = 24;
-        const int Wide = Size + 2 * Margin;
+        internal const int Size = 32;
+        internal const int Margin = 24;
+        internal const int Wide = Size + 2 * Margin;
         const int N = Wide * Wide;
-        const int Kinds = LandPalette.Kinds;
-
-        // How much each simplification step merges away (blur radius of the kinds, in blocks)
-        static readonly int[] StepRadius = { 2, 4, 7 };
-        // Radius over which each kind's own average color is taken
-        const int AverageRadius = 8;
-
         const float InkR = 70, InkG = 55, InkB = 40;
+        // The drawn map's parchment colors for each kind of land (LandKind), and its water
+        static readonly float[] KindColors =
+        {
+            201, 176, 124, // none (as plains)
+            201, 176, 124, // plains
+            184, 176, 116, // forest
+            176, 172, 116, // conifer forest
+            220, 198, 140, // desert
+            201, 176, 124, // water (its land color, unused)
+            236, 233, 224, // snow
+            190, 172, 134, // bare rock
+            196, 172, 128, // settlement
+            196, 96, 56,   // lava
+            150, 128, 112, // devastation
+            170, 178, 108, // jungle
+            206, 184, 122, // savanna
+            220, 198, 140, // desert with cacti
+            214, 166, 104, // hot spring (its orange mats)
+            190, 180, 122, // birch forest
+        };
+        const float WaterR = 166, WaterG = 184, WaterB = 172;
 
-        [ThreadStatic] static float[] r0, g0, b0, tmp2, inkBuf;
-        [ThreadStatic] static int[] kindStep;
-        [ThreadStatic] static float[][] stepR, stepG, stepB, stepInk;
-        // The sketch is worked out on a grid half as wide (a quarter of the pixels): each kind's share
-        // and average color are smooth fields, read back with bilinear filtering for the chunk's own
-        // pixels only (plus a small rim for the inked borders)
+        [ThreadStatic] static float[] r0, g0, b0;
+        // The drawn map's paper is worked out on a grid half as wide (a value per 2 by 2 blocks, as the kinds of
+        // land are recorded) and read back with bilinear filtering
         const int Half = Wide / 2;
         const int NH = Half * Half;
-        const int Rim = 3;
-        [ThreadStatic] static float[] hR, hG, hB, hTmp, hD, hNum, hLocalR, hLocalG, hLocalB;
-        [ThreadStatic] static int[] kindH;
-        [ThreadStatic] static float[][] hMask, hAvgR, hAvgG, hAvgB, hShare;
+        [ThreadStatic] static float[] paperR, paperG, paperB, hR, hG, hB, hWater, hDepth, hTmp;
         [ThreadStatic] static int[] sA, sB, sC, sDd; // bilinear corners per pixel
         [ThreadStatic] static float[] sFx, sFz;
 
         static void Ensure()
         {
             if (r0 != null) return;
-            r0 = new float[N]; g0 = new float[N]; b0 = new float[N];
-            tmp2 = new float[N]; inkBuf = new float[N];
-            hR = new float[NH]; hG = new float[NH]; hB = new float[NH]; hTmp = new float[NH]; hD = new float[NH];
-            hNum = new float[NH]; hLocalR = new float[NH]; hLocalG = new float[NH]; hLocalB = new float[NH];
-            kindH = new int[NH];
-            hMask = new float[Kinds][]; hAvgR = new float[Kinds][]; hAvgG = new float[Kinds][]; hAvgB = new float[Kinds][];
-            hShare = new float[Kinds][];
-            for (int k = 0; k < Kinds; k++)
-            {
-                hMask[k] = new float[NH]; hAvgR[k] = new float[NH]; hAvgG[k] = new float[NH]; hAvgB[k] = new float[NH];
-                hShare[k] = new float[NH];
-            }
+            g0 = new float[N]; b0 = new float[N];
+            paperR = new float[N]; paperG = new float[N]; paperB = new float[N];
+            hR = new float[NH]; hG = new float[NH]; hB = new float[NH]; hWater = new float[NH]; hDepth = new float[NH]; hTmp = new float[NH];
             sA = new int[N]; sB = new int[N]; sC = new int[N]; sDd = new int[N]; sFx = new float[N]; sFz = new float[N];
             for (int z = 0; z < Wide; z++)
             {
@@ -75,20 +72,24 @@ namespace EnhancedMap
                     sFx[i] = hx - x0; sFz[i] = hz - z0;
                 }
             }
-            kindStep = new int[N];
-            stepR = new float[3][]; stepG = new float[3][]; stepB = new float[3][]; stepInk = new float[3][];
-            for (int s = 0; s < 3; s++)
-            {
-                stepR[s] = new float[N]; stepG[s] = new float[N]; stepB[s] = new float[N]; stepInk[s] = new float[N];
-            }
+            r0 = new float[N];
         }
 
         // neighbors: the 3 by 3 chunk pictures around this one (index (dz + 1) * 3 + dx + 1), center at 4;
-        // missing ones may be null. cover: 0 clear to 1 gone, per pixel. palette: the world's kinds of
-        // land (LandPalette.Colors), or null while not learned yet (the sketch then just blurs).
+        // missing ones may be null. cover: 0 clear to 1 gone, per pixel.
+        // worldX, worldZ: the chunk's first block (what's drawn is placed by it).
+        // dark: how dark each pixel is on the same scale, smoother than its cover (the cover itself if null).
         // restAt: with No Fade, the cover memories stop fading at (0 otherwise). Nothing is ever lost
         // there, so land up to it isn't darkened; only land seen hazier than that darkens, from there.
-        public static void Paint(int[][] neighbors, float[] cover, float[] palette, int[] output, float restAt = 0)
+        // sketch: false for the always-detailed map style: the detail stays and the land only darkens.
+        // always: the drawn map style: drawn from the start, only darkening as it's forgotten.
+        // kinds: for the drawn map, the recorded kinds of land under the 3 by 3 chunks (LandKind,
+        // HeightStore.PerChunk values a chunk, 3 * PerChunk across): it's then painted as parchment (its
+        // symbols and shorelines are drawn over it by MapSymbols). Null otherwise, or when none are recorded.
+        // colors: which of Enhanced Map's own color schemes to use (LandColors), -1 for the picture's own. It needs the kinds
+        // of land and heights (blocks above sea level, laid out as the kinds are; reach: see LandColors.Paint).
+        public static void Paint(int[][] neighbors, float[] cover, int[] output, int worldX, int worldZ, float restAt = 0, bool sketch = true,
+            bool always = false, byte[] kinds = null, float[] dark = null, int colors = -1, float[] heights = null, float reach = 1)
         {
             Ensure();
             int[] center = neighbors[4];
@@ -119,10 +120,13 @@ namespace EnhancedMap
                 }
             }
 
-            // Only the steps some pixel of this chunk reaches are worked out
-            int steps = maxCover > 0.6f ? 3 : maxCover > 0.48f ? 2 : maxCover > 0.08f ? 1 : 0;
-
-            if (steps > 0) Sketch(palette, steps);
+            // The drawn look, only where some pixel of this chunk shows it
+            bool scheme = colors >= 0 && kinds != null && heights != null && !always;
+            bool parchment = sketch && kinds != null && !scheme;
+            bool drawn = sketch && !parchment && (always || maxCover > 0.08f);
+            if (scheme) LandColors.Paint(r0, g0, b0, kinds, heights, reach, colors, drawn);
+            else if (parchment) Parchment(kinds, worldX, worldZ, heights != null ? colors : -1, heights, reach);
+            else if (drawn) PlainSketch.Draw(r0, g0, b0, InkedMap.Is(center));
 
             for (int lz = 0; lz < Size; lz++)
             {
@@ -130,11 +134,11 @@ namespace EnhancedMap
                 {
                     int o = lz * Size + lx;
                     int i = (lz + Margin) * Wide + lx + Margin;
-                    float f = cover[o];
+                    float f = cover[o], d = dark == null ? f : dark[o];
                     int original = center[o];
                     float sourceAlpha = ((original >> 24) & 0xFF) / 255f;
 
-                    if (f <= 0)
+                    if (f <= 0 && d <= 0 && !always && !scheme)
                     {
                         output[o] = Pack(r0[i], g0[i], b0[i], sourceAlpha);
                         continue;
@@ -148,37 +152,34 @@ namespace EnhancedMap
                     float cr = r0[i], cg = g0[i], cb = b0[i];
                     float alpha = 1;
 
-                    if (f > 0.08f)
+                    if (scheme)
                     {
-                        // The detail fades into the sketch's flat patches
-                        float w2 = SmoothStep(0.48f, 0.64f, f), w3 = SmoothStep(0.6f, 0.74f, f);
-                        float fr = stepR[0][i], fg = stepG[0][i], fb = stepB[0][i];
-                        float ink = stepInk[0][i];
-                        if (w2 > 0)
+                        cr = LandColors.R[o]; cg = LandColors.G[o]; cb = LandColors.B[o];
+                        if (drawn)
                         {
-                            fr = Mix(fr, stepR[1][i], w2); fg = Mix(fg, stepG[1][i], w2); fb = Mix(fb, stepB[1][i], w2);
-                            ink = Mix(ink, stepInk[1][i], w2);
+                            float wash = SmoothStep(0.08f, 0.5f, f);
+                            cr = Mix(cr, LandColors.SketchR[o], wash); cg = Mix(cg, LandColors.SketchG[o], wash); cb = Mix(cb, LandColors.SketchB[o], wash);
                         }
-                        if (w3 > 0)
-                        {
-                            fr = Mix(fr, stepR[2][i], w3); fg = Mix(fg, stepG[2][i], w3); fb = Mix(fb, stepB[2][i], w3);
-                            ink = Mix(ink, stepInk[2][i], w3);
-                        }
-                        float towards = SmoothStep(0.08f, 0.62f, f);
-                        cr = Mix(cr, fr, towards); cg = Mix(cg, fg, towards); cb = Mix(cb, fb, towards);
+                    }
+                    else if (parchment)
+                    {
+                        cr = paperR[i]; cg = paperG[i]; cb = paperB[i];
+                    }
+                    else if (drawn)
+                    {
+                        // The detail gives way to the sketch (always there on the drawn map, where its kinds of
+                        // land aren't recorded)
+                        float wash = always ? 1 : SmoothStep(0.08f, 0.5f, f), ink = PlainSketch.Shore[i] * wash;
+                        cr = Mix(cr, PlainSketch.R[i], wash); cg = Mix(cg, PlainSketch.G[i], wash); cb = Mix(cb, PlainSketch.B[i], wash);
+                        cr = Mix(cr, InkR, ink); cg = Mix(cg, InkG, ink); cb = Mix(cb, InkB, ink);
+                    }
 
-                        // Inked borders fade in
-                        float inked = ink * 0.45f * SmoothStep(0.25f, 0.65f, f);
-                        cr = Mix(cr, InkR, inked); cg = Mix(cg, InkG, inked); cb = Mix(cb, InkB, inked);
-
+                    if (d > 0)
+                    {
                         // And it darkens steadily into the map's dark background, so how dark a place
-                        // looks tells how far it is forgotten
-                        // (gently at first, deeper toward the end, so far-seen land stays dim but readable)
-                        float df = restAt > 0 ? (f <= restAt ? 0.3f : 0.3f + 0.7f * (f - restAt) / (1 - restAt)) : f;
-                        float dark = (float)Math.Pow(SmoothStep(0.3f, 1f, df), 1.6f);
-                        float shade = 1 - 0.25f * dark;
+                        // looks tells how poorly it was seen, or how far it is forgotten
+                        Darkening(d, restAt, out float shade, out alpha);
                         cr *= shade; cg *= shade; cb *= shade;
-                        alpha = 1 - 0.75f * dark;
                     }
 
                     // And gone
@@ -188,122 +189,17 @@ namespace EnhancedMap
             }
         }
 
-        // The sketch's flat colors and inked borders for the first `steps` simplification steps
-        static void Sketch(float[] palette, int steps)
+        // How forgotten land darkens into the map's dark background (also used for the drawn map's
+        // symbols, so they fade with their land): a color multiplier and an opacity
+        public static void Darkening(float f, float restAt, out float shade, out float alpha)
         {
-            if (palette == null)
-            {
-                // Kinds of land not learned yet: just smooth the colors more at each step, no borders
-                for (int s = 0; s < steps; s++)
-                {
-                    int radius = StepRadius[s] + 2;
-                    Blur(r0, stepR[s], radius); Blur(g0, stepG[s], radius); Blur(b0, stepB[s], radius);
-                    Array.Clear(stepInk[s], 0, N);
-                }
-                return;
-            }
-
-            // Each half-grid pixel's kind of land
-            Down(r0, hR); Down(g0, hG); Down(b0, hB);
-            for (int j = 0; j < NH; j++)
-            {
-                LandPalette.Feature(hR[j], hG[j], hB[j], out float f0, out float f1, out float f2);
-                LandPalette.Nearest(palette, f0, f1, f2, out int kind);
-                kindH[j] = kind;
-            }
-
-            // The plain local average color (for kinds too thin nearby to average on their own)
-            int avgRadius = AverageRadius / 2;
-            BlurHalf(hR, hLocalR, avgRadius); BlurHalf(hG, hLocalG, avgRadius); BlurHalf(hB, hLocalB, avgRadius);
-
-            // Each kind's own average color around each pixel, so the sketch keeps the map's real colors
-            var present = new bool[Kinds];
-            for (int k = 0; k < Kinds; k++)
-            {
-                float[] mask = hMask[k];
-                bool any = false;
-                for (int j = 0; j < NH; j++)
-                {
-                    bool here = kindH[j] == k;
-                    mask[j] = here ? 1 : 0;
-                    any |= here;
-                }
-                present[k] = any;
-                if (!any) continue;
-                BlurHalf(mask, hD, avgRadius);
-                AverageOf(mask, hR, hD, hLocalR, hAvgR[k], avgRadius);
-                AverageOf(mask, hG, hD, hLocalG, hAvgG[k], avgRadius);
-                AverageOf(mask, hB, hD, hLocalB, hAvgB[k], avgRadius);
-            }
-
-            int lo = Margin - Rim, hi = Margin + Size + Rim;
-            for (int s = 0; s < steps; s++)
-            {
-                // Smooth the kinds: each pixel takes the kind most common around it, so small patches
-                // merge into their surroundings and borders become smooth curves
-                int radius = (StepRadius[s] + 1) / 2;
-                for (int k = 0; k < Kinds; k++) if (present[k]) BlurHalf(hMask[k], hShare[k], radius);
-
-                float[] sr = stepR[s], sg = stepG[s], sb = stepB[s];
-                for (int z = lo; z < hi; z++)
-                {
-                    for (int x = lo; x < hi; x++)
-                    {
-                        int i = z * Wide + x;
-                        float bestShare = -1;
-                        int bestKind = 0;
-                        for (int k = 0; k < Kinds; k++)
-                        {
-                            if (!present[k]) continue;
-                            float v = Sample(hShare[k], i);
-                            if (v > bestShare) { bestShare = v; bestKind = k; }
-                        }
-                        kindStep[i] = bestKind;
-                        // Flat color: the kind's own average color there
-                        sr[i] = Sample(hAvgR[bestKind], i); sg[i] = Sample(hAvgG[bestKind], i); sb[i] = Sample(hAvgB[bestKind], i);
-                    }
-                }
-
-                // Borders between kinds, softened into ink lines (a 5 by 5 tent, as two 3 by 3 boxes)
-                for (int z = lo; z < hi; z++)
-                {
-                    for (int x = lo; x < hi; x++)
-                    {
-                        int i = z * Wide + x;
-                        bool border = (x > lo && kindStep[i] != kindStep[i - 1]) || (z > lo && kindStep[i] != kindStep[i - Wide]);
-                        inkBuf[i] = border ? 1 : 0;
-                    }
-                }
-                float[] ink = stepInk[s];
-                for (int z = Margin; z < Margin + Size; z++)
-                {
-                    for (int x = Margin; x < Margin + Size; x++)
-                    {
-                        float sum = 0;
-                        for (int dz = -2; dz <= 2; dz++)
-                        {
-                            float wz = 3 - Math.Abs(dz);
-                            int row = (z + dz) * Wide + x;
-                            for (int dx = -2; dx <= 2; dx++) sum += inkBuf[row + dx] * wz * (3 - Math.Abs(dx));
-                        }
-                        ink[z * Wide + x] = Math.Min(1, sum / 81f * 1.6f);
-                    }
-                }
-            }
-        }
-
-        // A kind's average of one color channel, blending toward the plain local average where the kind
-        // is too thin nearby to average on its own
-        static void AverageOf(float[] mask, float[] channel, float[] den, float[] local, float[] dst, int radius)
-        {
-            for (int j = 0; j < NH; j++) hNum[j] = mask[j] * channel[j];
-            BlurHalf(hNum, dst, radius);
-            for (int j = 0; j < NH; j++)
-            {
-                float d = den[j];
-                float t = Math.Min(1, d / 0.02f);
-                dst[j] = Mix(local[j], dst[j] / Math.Max(d, 1e-6f), t);
-            }
+            float d = restAt > 0 ? (f - restAt) / (1 - restAt) : f;
+            if (d <= 0) { shade = 1; alpha = 1; return; }
+            // From the very start, gently, and all the way to nothing: no point where it sets in or cuts off
+            d = Math.Min(d, 1);
+            float dark = d * (float)Math.Sqrt(d);
+            shade = 1 - 0.25f * dark;
+            alpha = 1 - dark * (0.72f + 0.28f * dark * dark);
         }
 
         // A half-grid field read at a full-grid pixel, bilinearly
@@ -313,20 +209,6 @@ namespace EnhancedMap
             float top = field[sA[i]] + (field[sB[i]] - field[sA[i]]) * fx;
             float bottom = field[sC[i]] + (field[sDd[i]] - field[sC[i]]) * fx;
             return top + (bottom - top) * sFz[i];
-        }
-
-        // Full grid to half grid (each half cell the average of 2 by 2)
-        static void Down(float[] src, float[] dst)
-        {
-            for (int z = 0; z < Half; z++)
-            {
-                int a = 2 * z * Wide, b = a + Wide;
-                for (int x = 0; x < Half; x++)
-                {
-                    int c = 2 * x;
-                    dst[z * Half + x] = (src[a + c] + src[a + c + 1] + src[b + c] + src[b + c + 1]) * 0.25f;
-                }
-            }
         }
 
         static int Pack(float r, float g, float b, float a)
@@ -346,19 +228,75 @@ namespace EnhancedMap
             return t * t * (3 - 2 * t);
         }
 
-        // Two box passes each way: close to a gaussian blur
-        static void Blur(float[] src, float[] dst, int radius) => Blur(src, dst, radius, Wide, tmp2);
-        static void BlurHalf(float[] src, float[] dst, int radius) => Blur(src, dst, radius, Half, hTmp2);
-
-        [ThreadStatic] static float[] hTmp2Field;
-        static float[] hTmp2 => hTmp2Field ??= new float[NH];
-
-        static void Blur(float[] src, float[] dst, int radius, int width, float[] scratch)
+        // The drawn map's base from the recorded kinds of land: soft parchment colors that blend into
+        // each other with no borders (forest a little greener, desert sandier, snow white), water a flat
+        // grey blue, and a light paper grain. The trees, grass, dunes, mountains and shorelines are drawn over it
+        // by MapSymbols.
+        static void Parchment(byte[] kinds, int worldX, int worldZ, int colors, float[] heights, float reach)
         {
-            BoxPass(src, scratch, radius, true, width);
-            BoxPass(scratch, dst, radius, false, width);
-            BoxPass(dst, scratch, radius, true, width);
-            BoxPass(scratch, dst, radius, false, width);
+            if (colors >= 0) LandColors.OnParchment(kinds, heights, reach, colors);
+            const int across = 3 * HeightStore.PerChunk, offset = HeightStore.PerChunk - Margin / 2;
+            for (int z = 0; z < Half; z++)
+            {
+                for (int x = 0; x < Half; x++)
+                {
+                    int j = z * Half + x;
+                    byte k = kinds[GameMath.Clamp(z + offset, 0, across - 1) * across + GameMath.Clamp(x + offset, 0, across - 1)];
+                    if (k >= LandKind.Count) k = LandKind.Plains;
+                    int c = (k == LandKind.Water ? LandKind.Plains : k) * 3;
+                    if (colors >= 0)
+                    {
+                        int cell = GameMath.Clamp(z + offset, 0, across - 1) * across + GameMath.Clamp(x + offset, 0, across - 1);
+                        hR[j] = LandColors.PaperR[cell]; hG[j] = LandColors.PaperG[cell]; hB[j] = LandColors.PaperB[cell];
+                        hDepth[j] = LandColors.Depth[cell];
+                    }
+                    else { hR[j] = KindColors[c]; hG[j] = KindColors[c + 1]; hB[j] = KindColors[c + 2]; }
+                    hWater[j] = k == LandKind.Water ? 1 : 0;
+                }
+            }
+            // Land colors blend over a few blocks
+            Blur(hR, 2); Blur(hG, 2); Blur(hB, 2);
+            // Water: a softened share; its 0.5 contour is the shoreline
+            Blur(hWater, 1);
+
+            for (int z = Margin; z < Margin + Size; z++)
+            {
+                for (int x = Margin; x < Margin + Size; x++)
+                {
+                    int i = z * Wide + x;
+                    float cr = Sample(hR, i), cg = Sample(hG, i), cb = Sample(hB, i);
+
+                    // Signed distance to the coastline in pixels (positive in the water)
+                    float ws = Sample(hWater, i);
+                    float gx = (Sample(hWater, i + 1) - Sample(hWater, i - 1)) * 0.5f;
+                    float gz = (Sample(hWater, i + Wide) - Sample(hWater, i - Wide)) * 0.5f;
+                    float grad = (float)Math.Sqrt(gx * gx + gz * gz);
+                    float d = grad > 1e-4f ? (ws - 0.5f) / grad : (ws > 0.5f ? 99 : -99);
+                    // The water's edge is soft here; the drawn map's symbol layer draws the shoreline itself
+                    // as a crisp line along the same contour (see MapSymbols.Shore)
+                    float wet = SmoothStep(-1.2f, 1.2f, d);
+                    if (wet > 0)
+                    {
+                        float wr = WaterR, wg = WaterG, wb = WaterB;
+                        if (colors >= 0) LandColors.PaperWater(colors, Sample(hDepth, i), ref wr, ref wg, ref wb);
+                        cr = Mix(cr, wr, wet); cg = Mix(cg, wg, wet); cb = Mix(cb, wb, wet);
+                    }
+
+                    // Paper grain, pinned to the world
+                    int wx = worldX + x - Margin, wz = worldZ + z - Margin;
+                    float grain = (TerrainMasker.ValueNoise(wx / 3f, wz / 3f, 77) - 0.5f) * 9 + (TerrainMasker.Hash(wx, wz, 78) - 0.5f) * 4;
+                    paperR[i] = cr + grain; paperG[i] = cg + grain; paperB[i] = cb + grain * 0.8f;
+                }
+            }
+        }
+
+        // Two box passes each way over a half-grid field, in place: close to a gaussian blur
+        static void Blur(float[] field, int radius)
+        {
+            BoxPass(field, hTmp, radius, true, Half);
+            BoxPass(hTmp, field, radius, false, Half);
+            BoxPass(field, hTmp, radius, true, Half);
+            BoxPass(hTmp, field, radius, false, Half);
         }
 
         static void BoxPass(float[] src, float[] dst, int radius, bool horizontal, int width)

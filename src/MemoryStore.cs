@@ -25,7 +25,10 @@ namespace EnhancedMap
         public double Aging;
         public bool Dirty;
 
-        public const byte FlagLandmark = 1;
+        public const byte FlagLandmark = 4;
+        // Versions before 1.13.42 marked landmarks with this one, buried places nobody could see among them. It no
+        // longer counts by itself: real ruins get FlagLandmark again as soon as the server sends them.
+        public const byte FlagOldLandmark = 1;
         public const byte FlagTrader = 2;   // a landmark because a trader is there
 
         public MemoryRegion()
@@ -47,7 +50,7 @@ namespace EnhancedMap
         const int FileVersion = 3; // 2 added clarity (version 1 loads as fully clear); 3 added AgingAtSeen
 
         public readonly object Sync = new object();
-        readonly ConcurrentDictionary<long, MemoryRegion> regions = new ConcurrentDictionary<long, MemoryRegion>();
+        readonly ConcurrentDictionary<long, MemoryRegion> regions = new ConcurrentDictionary<long, MemoryRegion>(PairKeys.Even);
         readonly EnhancedMapConfig config;
         readonly string folder;
         readonly ILogger logger;
@@ -237,6 +240,45 @@ namespace EnhancedMap
             region.Dirty = true;
         }
 
+        // Reading a map you drew: brings a cell back to mind as if just seen, at the given cover (a sketch or
+        // fainter), when it is more forgotten than that now. It then fades from there as usual. Never makes a
+        // memory worse. Returns whether the cell changed. Call while holding Sync.
+        public bool Refresh(int cx, int cz, float cover, double now, float hoursPerDay)
+        {
+            // Only land you've seen at some point: the soft edge of a drawing never adds land you never saw
+            // (or a storm tore out), so drawing and reading a map over and over can't creep outward
+            MemoryRegion region = GetRegion(cx, cz, false);
+            if (region == null) return false;
+            int i = Index(cx, cz);
+            double lastSeen = region.LastSeen[i];
+            if (lastSeen < 0) return false;
+            float current = CoverOf(region.Familiarity[i], lastSeen, region.Clarity[i] / 255f, now, hoursPerDay, ExtraAge(region, i));
+            if (current <= cover + 0.01f) return false;
+            // A completely forgotten place comes back with only part of its old familiarity, as when seen again
+            if (current >= 1)
+                region.Familiarity[i] *= (region.Flags[i] & MemoryRegion.FlagLandmark) != 0 ? config.LandmarkFamiliarityKeptWhenForgotten : config.FamiliarityKeptWhenForgotten;
+            // The look that starts out at this cover (the inverse of HazeOf)
+            float unclear = config.FarthestHaze > 0 ? (float)Math.Pow(Math.Clamp(cover / config.FarthestHaze, 0, 1), 1 / 0.6) : 0;
+            region.Clarity[i] = (byte)GameMath.Clamp((int)((1 - unclear) * 255 + 0.5f), 0, 255);
+            region.LastSeen[i] = now;
+            region.AgingAtSeen[i] = (float)region.Aging;
+            // Fainter than even the haziest look: as if seen some time ago
+            if (cover > config.FarthestHaze + 0.005f)
+            {
+                double low = 0, high = 24 * 1000;
+                for (int step = 0; step < 24; step++)
+                {
+                    double age = (low + high) / 2;
+                    if (CoverOf(region.Familiarity[i], now - age, region.Clarity[i] / 255f, now, hoursPerDay, 0) < cover) low = age;
+                    else high = age;
+                }
+                if (low < 24 * 900) region.LastSeen[i] = Math.Max(0, now - low); // (else it never fades: locked in, or memory off)
+            }
+            region.Dirty = true;
+            VisibleChanges++;
+            return true;
+        }
+
         // First install in an existing world: a chunk of the existing map counts as seen at seenAt.
         // Call while holding Sync.
         public void SeedChunk(int chunkX, int chunkZ, double seenAt)
@@ -290,11 +332,18 @@ namespace EnhancedMap
         {
             MemoryRegion region = GetRegion(cx, cz, true);
             int i = Index(cx, cz);
-            byte flags = (byte)(MemoryRegion.FlagLandmark | (trader ? MemoryRegion.FlagTrader : 0));
+            byte flags = (byte)(MemoryRegion.FlagLandmark | MemoryRegion.FlagOldLandmark | (trader ? MemoryRegion.FlagTrader : 0));
             if ((region.Flags[i] & flags) == flags) return;
             region.Flags[i] |= flags;
             region.Dirty = true;
             VisibleChanges++;
+        }
+
+        // A cell's landmark flags (MemoryRegion.FlagLandmark, FlagTrader). Safe from any thread without the lock.
+        public byte FlagsOf(int cx, int cz)
+        {
+            MemoryRegion region = GetRegion(cx, cz, false);
+            return region == null ? (byte)0 : region.Flags[Index(cx, cz)];
         }
 
         // Safe from any thread without the lock.
@@ -365,6 +414,9 @@ namespace EnhancedMap
                     for (int i = 0; i < MemoryRegion.Cells; i++) region.Familiarity[i] = reader.ReadSingle();
                     for (int i = 0; i < MemoryRegion.Cells; i++) region.LastSeen[i] = reader.ReadDouble();
                     ReadBytesInto(reader, region.Flags);
+                    // Traders were always real ones
+                    for (int i = 0; i < MemoryRegion.Cells; i++)
+                        if ((region.Flags[i] & MemoryRegion.FlagTrader) != 0) region.Flags[i] |= MemoryRegion.FlagLandmark;
                     // Memories from before clarity existed count as seen up close, so nothing suddenly blurs
                     if (version >= 2) ReadBytesInto(reader, region.Clarity);
                     else Array.Fill(region.Clarity, (byte)255);

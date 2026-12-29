@@ -59,11 +59,13 @@ namespace EnhancedMap
 
         public EnhancedMapConfig Config { get; private set; }
         public MemoryStore Store { get; private set; }
+        // The ground's height and kinds of land under the map, for the fantasy map
+        public HeightStore Heights { get; private set; }
         public TerrainMasker Masker { get; private set; }
 
         // Chunk columns that have a picture on the game's own map (its database, plus what is drawn
         // while playing). In the "Off - smooth edges only" mode this is what counts as explored.
-        public readonly System.Collections.Concurrent.ConcurrentDictionary<long, byte> Explored = new System.Collections.Concurrent.ConcurrentDictionary<long, byte>();
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<long, byte> Explored = new System.Collections.Concurrent.ConcurrentDictionary<long, byte>(PairKeys.Even);
         public static long ChunkKey(int chunkX, int chunkZ) => ((long)chunkX << 32) | (uint)chunkZ;
         public void MarkExplored(int chunkX, int chunkZ)
         {
@@ -71,6 +73,7 @@ namespace EnhancedMap
             long key = ChunkKey(chunkX, chunkZ);
             if (!Explored.ContainsKey(key)) Explored.TryAdd(key, 0);
         }
+        public bool IsExplored(int chunkX, int chunkZ) => Explored.ContainsKey(ChunkKey(chunkX, chunkZ));
 
         // How covered a memory cell is: 0 clear to 1 gone, according to the memory mode
         public float CellCover(int cx, int cz, double now, float hoursPerDay)
@@ -79,9 +82,16 @@ namespace EnhancedMap
             return Store.Cover(cx, cz, now, hoursPerDay);
         }
         public SeenLandDrawer Drawer { get; private set; }
+        public MapRecolor Recolor { get; private set; }
+        public GroundFill Ground { get; private set; }
+        LandTopServer landTops;
         public LineOfSight Sight { get; private set; }
         public SpottedMarkers Spotted { get; private set; }
         public bool ServerHasMod => clientChannel?.Connected == true;
+
+        // Whether the ground is recorded as land is seen: for the look chosen, or for maps drawn on parchment where the
+        // server won't fill it in when one is drawn (GroundFill.FetchArea)
+        public bool RecordsLand => Config.NeedsLand() || ServerHasMod && Recolor?.ServerAllows == false;
 
         // Shared with the map thread, refreshed by the main thread
         public double DisplayNow { get; private set; }
@@ -90,6 +100,7 @@ namespace EnhancedMap
         public float DistortionLevel { get; private set; } // temporal distortion, 0 none to 1 full
         public float HazeLevel { get; private set; }       // the rust-red color, 0 none to 1 full
         public StormEffect Storm { get; private set; }
+        public MapSymbols Symbols { get; private set; }
         public StormGlitch Glitch { get; private set; }
         // How much a storm is affecting what you see and remember now, 0 none to 1 a full-strength storm
         public float StormMemoryLevel { get; private set; }
@@ -106,6 +117,7 @@ namespace EnhancedMap
         double lastLookX = double.MinValue, lastLookZ, lastAgingHours = -1;
         float lastInViewShare = 1;
         float lastSeenRadius, lastFarRadius, lastHighLandRadius, lastSightShare = 1, lastConditionClarity = 1, lastSun, lastMoon, lastClouds;
+        int lastLight;
         bool lastUnderground;
         float saveTimer, configCheckTimer, previewReminderTimer;
 
@@ -128,6 +140,37 @@ namespace EnhancedMap
             }
         }
 
+        void StoreConfig()
+        {
+            try
+            {
+                string path = Path.Combine(capi.GetOrCreateDataPath("ModConfig"), ConfigFileName);
+                string text = ConfigFile.Write(Config);
+                if (!File.Exists(path) || File.ReadAllText(path) != text) File.WriteAllText(path, text);
+            }
+            catch (Exception e)
+            {
+                capi.Logger.Warning("[enhancedmap] Could not write {0}: {1}", ConfigFileName, e.Message);
+            }
+        }
+
+        // A file that can't be read (a missing comma, say) is about to be replaced with the defaults, so
+        // a copy is kept for its owner to fix
+        void KeepUnreadableConfig()
+        {
+            try
+            {
+                string path = Path.Combine(capi.DataBasePath, "ModConfig", ConfigFileName);
+                if (!File.Exists(path) || string.IsNullOrWhiteSpace(File.ReadAllText(path))) return;
+                File.Copy(path, path + ".unreadable", true);
+                capi.Logger.Warning("[enhancedmap] Using the default settings. Your old file is kept as {0}.unreadable", ConfigFileName);
+            }
+            catch (Exception e)
+            {
+                capi.Logger.Warning("[enhancedmap] Could not keep a copy of {0}: {1}", ConfigFileName, e.Message);
+            }
+        }
+
         DateTime ConfigFileTime()
         {
             string path = Path.Combine(capi.DataBasePath, "ModConfig", ConfigFileName);
@@ -145,6 +188,7 @@ namespace EnhancedMap
 
             try
             {
+                string colorsBefore = EnhancedMapConfig.NormalizedColors(Config.MapColors);
                 // Copied into the existing settings object, which the rest of the mod holds on to.
                 // Only the settings themselves: constants (the memory mode names) can't be set.
                 foreach (var field in typeof(EnhancedMapConfig).GetFields())
@@ -152,14 +196,39 @@ namespace EnhancedMap
                     if (field.IsLiteral || field.IsInitOnly) continue;
                     field.SetValue(Config, field.GetValue(fresh));
                 }
+                RememberSettings();
                 Masker.RequestFullRedraw();
                 capi.Logger.Notification("[enhancedmap] Settings reloaded from {0}", ConfigFileName);
+                if (EnhancedMapConfig.NormalizedColors(Config.MapColors) != colorsBefore) SayColors();
             }
             catch (Exception e)
             {
                 // Never let a settings change take the game down
                 capi.Logger.Error("[enhancedmap] Could not apply the changed settings: {0}", e);
             }
+        }
+
+        void RememberSettings() => WorldSettings.Remember(capi.DataBasePath, capi.World.SavegameIdentifier, Config, capi.Logger);
+
+        // On leaving: a change made in the last moments, not picked up yet, still counts for this world
+        void RememberLastSettings()
+        {
+            if (Store == null) return; // never got as far as playing
+            if (ConfigFileTime() == configFileTime) return;
+            WorldSettings.Remember(capi.DataBasePath, capi.World.SavegameIdentifier, WorldSettings.ReadShared(capi.DataBasePath), capi.Logger);
+        }
+
+        // A word in the chat when the map's colors are changed, so a choice never seems to do nothing
+        void SayColors()
+        {
+            string colors = EnhancedMapConfig.NormalizedColors(Config.MapColors);
+            string text = $"Enhanced Map: map colors set to {colors}.";
+            if (Config.FantasyMap() && Config.ColorScheme() < 0)
+                text += colors == EnhancedMapConfig.ColorsMatch ? " The Simple map is plain parchment."
+                    : " The Simple map stays plain parchment with that one: pick Atlas, Heights or Color-blind friendly to color it, or another map style.";
+            else if (colors == EnhancedMapConfig.ColorsFull && !Recolor.Wanted)
+                text += " This server doesn't allow the full color map, so the map stays as it was.";
+            capi.ShowChatMessage(text);
         }
 
         // The mod was called Memory Map (mod ID memorymap) before 1.10.0. Its settings file and each
@@ -209,11 +278,24 @@ namespace EnhancedMap
 
         public override void Start(ICoreAPI api)
         {
+            api.RegisterItemClass("EnhancedMapPaperMap", typeof(ItemPaperMap));
+            api.RegisterCollectibleBehaviorClass("EnhancedMapCarbonInk", typeof(CarbonInk));
+
             // Patches are applied once per process: in singleplayer the client and the server share one
             if (!Harmony.HasAnyPatches(Mod.Info.ModID))
             {
                 harmony = new Harmony(Mod.Info.ModID);
-                harmony.PatchAll(typeof(EnhancedMapModSystem).Assembly);
+                // One by one: if a game update moves something, only what needed it is lost, not the whole mod
+                foreach (Type type in AccessTools.GetTypesFromAssembly(typeof(EnhancedMapModSystem).Assembly))
+                {
+                    // (only the patches: it takes other classes for one too, if a method of theirs is called Prepare or the like)
+                    if (!type.IsDefined(typeof(HarmonyAttribute), true)) continue;
+                    try { harmony.CreateClassProcessor(type).Patch(); }
+                    catch (Exception e)
+                    {
+                        api.Logger.Warning("[enhancedmap] {0} doesn't fit this version of the game, so that part is off; please check for an update. {1}", type.Name, e);
+                    }
+                }
                 patchedHere = true;
             }
 
@@ -247,7 +329,12 @@ namespace EnhancedMap
             ClientInstance = this;
 
             CarryOverFromMemoryMap();
-            Config = ReadConfig() ?? new EnhancedMapConfig();
+            Config = ReadConfig();
+            if (Config == null)
+            {
+                KeepUnreadableConfig();
+                Config = new EnhancedMapConfig();
+            }
             // Older files may hold a mode name from before 1.3.5; the file is rewritten with the current one
             Config.MemoryMode = EnhancedMapConfig.Normalized(Config.MemoryMode);
             // Settings files from before presets (1.7.2) start on Custom, so nobody's settings change
@@ -255,19 +342,31 @@ namespace EnhancedMap
             string configPath = Path.Combine(capi.DataBasePath, "ModConfig", ConfigFileName);
             try
             {
-                if (File.Exists(configPath) && !File.ReadAllText(configPath).Contains("\"Preset\"")) Config.Preset = EnhancedMapConfig.PresetCustom;
+                string saved = File.Exists(configPath) ? File.ReadAllText(configPath) : null;
+                if (saved != null && !saved.Contains("\"Preset\"")) Config.Preset = EnhancedMapConfig.PresetCustom;
+                // The darkest night was a fifth of day sight until 1.13.63; files that still hold that old
+                // default (not a value you chose) get the new one
+                if (saved != null && !saved.Contains("\"LanternSightRadius\"") && Math.Abs(Config.NightSightShare - 0.2f) < 0.001f)
+                    Config.NightSightShare = new EnhancedMapConfig().NightSightShare;
             }
             catch (Exception e)
             {
                 capi.Logger.Warning("[enhancedmap] Could not check {0} for a preset: {1}", ConfigFileName, e.Message);
             }
             Config.Preset = EnhancedMapConfig.NormalizedPreset(Config.Preset);
-            api.StoreModConfig(Config, ConfigFileName); // adds any new settings to the file
+            Config.MapStyle = EnhancedMapConfig.NormalizedStyle(Config.MapStyle);
+            Config.MapIcons = EnhancedMapConfig.NormalizedIcons(Config.MapIcons);
+            Config.MapColors = EnhancedMapConfig.NormalizedColors(Config.MapColors);
+            StoreConfig(); // adds any new settings to the file
             configFileTime = ConfigFileTime();
 
             Masker = new TerrainMasker(this);
+            SectionTexture.Forget();
             Storm = new StormEffect(api, this);
+            Symbols = new MapSymbols(api, this);
             Glitch = new StormGlitch(this);
+            Recolor = new MapRecolor(api, this, request => clientChannel.SendPacket(request));
+            Ground = new GroundFill(api, this, request => clientChannel.SendPacket(request));
             Drawer = new SeenLandDrawer(api, this);
             Sight = new LineOfSight(api, this);
             Spotted = new SpottedMarkers(api, this);
@@ -283,14 +382,25 @@ namespace EnhancedMap
                 .RegisterMessageType<EnhancedMapRecall>()
                 .RegisterMessageType<EnhancedMapSpot>()
                 .RegisterMessageType<EnhancedMapUnspot>()
+                .RegisterMessageType<EnhancedMapDraw>()
+                .RegisterMessageType<EnhancedMapPictureRequest>()
+                .RegisterMessageType<EnhancedMapPicture>()
+                .RegisterMessageType<EnhancedMapName>()
+                .RegisterMessageType<EnhancedMapLandRequest>()
+                .RegisterMessageType<EnhancedMapLand>()
                 .SetMessageHandler<EnhancedMapStructures>(OnStructuresReceived)
-                .SetMessageHandler<EnhancedMapRecall>(OnRecall);
+                .SetMessageHandler<EnhancedMapRecall>(OnRecall)
+                .SetMessageHandler<EnhancedMapPicture>(msg => Paper?.OnPicture(msg))
+                .SetMessageHandler<EnhancedMapLand>(msg => { if (msg.Ground) Ground?.OnAnswer(msg); else Recolor?.OnAnswer(msg); });
+            Paper = new PaperMapClient(api, this);
 
             api.Event.LevelFinalize += OnLevelFinalize;
             api.Event.LeaveWorld += () =>
             {
+                RememberLastSettings();
                 Spotted?.Save();
                 Store?.SaveDirty(wait: true);
+                Heights?.SaveDirty(wait: true);
             };
             // Five times a second, so newly seen land flows onto the map rather than arriving in steps
             api.Event.RegisterGameTickListener(OnClientTick, 200);
@@ -302,6 +412,7 @@ namespace EnhancedMap
         {
             string folder = Path.Combine(capi.GetOrCreateDataPath("ModData"), "enhancedmap", capi.World.SavegameIdentifier);
             CarryOverMemoryFolder(folder);
+            RememberSettings();
             var store = new MemoryStore(Config, folder, capi.Logger);
             UpdateTime();
             Explored.Clear();
@@ -318,9 +429,10 @@ namespace EnhancedMap
                     capi.Logger.Notification("[enhancedmap] No memory yet for this world, so the map starts out forgotten");
                 }
             }
+            Heights = new HeightStore(folder, capi.Logger);
             Store = store;
             Masker.RequestFullRedraw();
-            Drawer.OnWorldReady();
+            Drawer.OnWorldReady(folder, VanillaMapPath);
 
             lock (store.Sync)
             {
@@ -345,15 +457,18 @@ namespace EnhancedMap
             return mapped.Count;
         }
 
+        // Where the game keeps this world's map (1.23 asks the same way)
+        string VanillaMapPath => Path.Combine(capi.GetOrCreateDataPath("Maps"), capi.World.SavegameIdentifier + ".db");
+
         // Every chunk column with a picture in the game's own map database. Only read, never changed.
         List<(int x, int z)> ReadVanillaMapChunks()
         {
             var chunks = new List<(int x, int z)>();
-            string path = Path.Combine(capi.GetOrCreateDataPath("Maps"), capi.World.SavegameIdentifier + ".db"); // where the game keeps it (1.23 asks the same way)
+            string path = VanillaMapPath;
             if (!File.Exists(path)) return chunks;
             try
             {
-                using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Mode=ReadOnly");
+                using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
                 connection.Open();
                 using var command = connection.CreateCommand();
                 command.CommandText = "SELECT position FROM mappiece";
@@ -381,6 +496,12 @@ namespace EnhancedMap
 
         void OnClientTick(float dt)
         {
+            try { Tick(dt); }
+            catch (Exception e) { Faults.Report(capi.Logger, "remembering the land around you", e); }
+        }
+
+        void Tick(float dt)
+        {
             if (Store == null || capi.World.Player?.Entity == null) return;
             UpdateTime();
 
@@ -403,7 +524,7 @@ namespace EnhancedMap
                 if (previewReminderTimer >= 60)
                 {
                     previewReminderTimer = 0;
-                    capi.ShowChatMessage($"Enhanced Map: still previewing {previewHours / HoursPerDay:0.#} in-game days ahead. Use .enhancedmap preview 0 to go back.");
+                    capi.ShowChatMessage($"Enhanced Map: still previewing {previewHours / HoursPerDay:0.#} in-game days ahead. Use .em preview 0 to go back.");
                 }
             }
 
@@ -419,6 +540,7 @@ namespace EnhancedMap
             {
                 saveTimer = 0;
                 Store.SaveDirty();
+                Heights?.SaveDirty();
             }
         }
 
@@ -464,7 +586,7 @@ namespace EnhancedMap
             }
             bool clarityOn = Config.ClarityOn();
             // In the dark, height helps much less (distant valleys can't be made out), and the far
-            // glimpse shrinks toward nothing; light you stand in only lets you see what's around you
+            // glimpse shrinks toward nothing; a torch or lantern only lets you see what's around you
             float sightRadius = Math.Min((heightRadius - heightBonus) * sightShare + heightBonus * sightShare * sightShare, fogReach);
             float farMultiplier = 1 + (Config.FarSightMultiplier - 1) * sightShare;
             float radius = Math.Max(lightRadius, sightRadius);
@@ -493,7 +615,7 @@ namespace EnhancedMap
                 Sight.Request(pos.X, eyeY, pos.Z, farRadius, outerRadius, dt);
                 inView = Sight.Latest;
             }
-            var visibleChunks = new HashSet<long>();
+            var visibleChunks = new HashSet<long>(PairKeys.Even);
 
             int px = (int)pos.X, pz = (int)pos.Z;
             int cellRange = (int)Math.Ceiling(outerRadius / MemoryStore.CellSize) + 1;
@@ -548,9 +670,7 @@ namespace EnhancedMap
                         foreach (var box in noticed)
                         {
                             unnoticedStructures.Remove(box);
-                            for (int cz = box.Item2 >> MemoryStore.CellShift; cz <= box.Item4 >> MemoryStore.CellShift; cz++)
-                                for (int cx = box.Item1 >> MemoryStore.CellShift; cx <= box.Item3 >> MemoryStore.CellShift; cx++)
-                                    Store.MarkLandmark(cx, cz);
+                            MarkNoticed(box);
                         }
                     }
                 }
@@ -562,6 +682,8 @@ namespace EnhancedMap
                         double dx = (cx << MemoryStore.CellShift) + half - pos.X;
                         double dz = (cz << MemoryStore.CellShift) + half - pos.Z;
                         double distSq = dx * dx + dz * dz;
+                        // The spot you stand on counts even in pitch black, when you see barely past your feet
+                        if (cx == pcx && cz == pcz) distSq = 0;
                         if (distSq > outerSq) continue;
                         if (!loaded[((cz >> 2) - chunkZ0) * chunksAcross + (cx >> 2) - chunkX0]) continue;
 
@@ -589,7 +711,7 @@ namespace EnhancedMap
                         // Sharp near you, blurring gradually out to the far glimpse. Land lit around you
                         // escapes the darkness, but not the rain or snow.
                         float sight, lookCap = conditionClarity;
-                        if (distSq <= lightSq) sight = lookCap = weatherClarity;
+                        if (lightRadius > 0 && distSq <= lightSq) sight = lookCap = weatherClarity;
                         else
                         {
                             float dist = (float)Math.Sqrt(distSq);
@@ -639,6 +761,11 @@ namespace EnhancedMap
         }
 
         public void SendSpot(EnhancedMapSpot msg) => clientChannel.SendPacket(msg);
+        // Maps drawn on paper (PaperMaps)
+        public PaperMapClient Paper { get; private set; }
+        public void SendPaper(EnhancedMapDraw msg) => clientChannel.SendPacket(msg);
+        public void SendPaperName(EnhancedMapName msg) => clientChannel.SendPacket(msg);
+        public void RequestPaper(int mapId, bool thumb = false) => clientChannel.SendPacket(new EnhancedMapPictureRequest { MapId = mapId, Thumb = thumb });
         public void SendUnspot(EnhancedMapUnspot msg) => clientChannel.SendPacket(msg);
 
         // A spotted place is remembered too, around the marker, as clearly as its distance allows
@@ -654,7 +781,7 @@ namespace EnhancedMap
             double now = capi.World.Calendar.TotalHours;
             int r = (int)Math.Ceiling(radius / MemoryStore.CellSize);
             int pcx = (int)Math.Floor(x) >> MemoryStore.CellShift, pcz = (int)Math.Floor(z) >> MemoryStore.CellShift;
-            var chunks = new HashSet<long>();
+            var chunks = new HashSet<long>(PairKeys.Even);
             lock (Store.Sync)
             {
                 for (int cz = pcz - r; cz <= pcz + r; cz++)
@@ -701,7 +828,7 @@ namespace EnhancedMap
 
         // Returns the share of the usual seeing distance you have now (darkness), and through out
         // parameters how clearly you remember what you see, how far the game's fog lets you see, and
-        // how far light you stand in (a torch, a lantern) lets you see regardless.
+        // how far light (held, or lighting the spot you stand in) lets you see regardless.
         float SightConditions(double x, double z, double eyeY, out float clarity, out float weatherClarity, out float fogReach, out float lightRadius)
         {
             IGameCalendar calendar = capi.World.Calendar;
@@ -734,10 +861,18 @@ namespace EnhancedMap
             if (fogMin >= 0.85f) fogReach = 0;
             else fogReach = density <= 0.00001f ? float.MaxValue : (float)(-Math.Log(0.1 + fogMin) / density);
 
-            int blockLight = capi.World.BlockAccessor.GetLightLevel(eye, EnumLightLevelType.OnlyBlockLight);
-            lightRadius = Config.LightSightRadius * GameMath.Clamp((blockLight - 2) / 12f, 0, 1);
+            // Light: the brighter of what you hold (either hand) and what lights the spot you stand in. A held
+            // light only draws a glow in the game, so the light level of the spot doesn't include it.
+            byte[] held = capi.World.Player.Entity.LightHsv;
+            lastLight = Math.Max(held != null && held.Length > 2 ? held[2] : 0,
+                                 capi.World.BlockAccessor.GetLightLevel(eye, EnumLightLevelType.OnlyBlockLight));
+            lightRadius = Math.Min(LightReach(lastLight, Config.LanternSightRadius), fogReach);
             return share;
         }
+
+        // How many blocks a light lets you see at night, from its brightness (the game's light levels): a large
+        // lantern (20) the full distance, a small one (18) and a torch (14) less, embers and candles next to nothing
+        internal static float LightReach(int light, float lanternReach) => lanternReach * GameMath.Clamp((light - 6) / 14f, 0, 1);
 
         // The chunk column has arrived from the server, at least at its surface
         bool IsChunkLoaded(int chunkX, int chunkZ)
@@ -966,7 +1101,32 @@ namespace EnhancedMap
         void MarkStructures(int[] boxes)
         {
             for (int i = 0; i + 3 < boxes.Length; i += 4)
-                unnoticedStructures.Add((boxes[i], boxes[i + 1], boxes[i + 2], boxes[i + 3]));
+            {
+                var box = (boxes[i], boxes[i + 1], boxes[i + 2], boxes[i + 3]);
+                // Noticed before 1.13.42, when landmarks were marked differently
+                if (MarkedByOlderVersion(box)) MarkNoticed(box);
+                else unnoticedStructures.Add(box);
+            }
+        }
+
+        // Main thread: the ruins and camps near you that you haven't noticed (boxes in blocks). Noticed ones are
+        // landmarks in memory (MemoryRegion.FlagLandmark).
+        public (int X1, int Z1, int X2, int Z2)[] UnnoticedStructures() => System.Linq.Enumerable.ToArray(unnoticedStructures);
+
+        // Call while holding Store.Sync
+        void MarkNoticed((int, int, int, int) box)
+        {
+            for (int cz = box.Item2 >> MemoryStore.CellShift; cz <= box.Item4 >> MemoryStore.CellShift; cz++)
+                for (int cx = box.Item1 >> MemoryStore.CellShift; cx <= box.Item3 >> MemoryStore.CellShift; cx++)
+                    Store.MarkLandmark(cx, cz);
+        }
+
+        bool MarkedByOlderVersion((int, int, int, int) box)
+        {
+            for (int cz = box.Item2 >> MemoryStore.CellShift; cz <= box.Item4 >> MemoryStore.CellShift; cz++)
+                for (int cx = box.Item1 >> MemoryStore.CellShift; cx <= box.Item3 >> MemoryStore.CellShift; cx++)
+                    if ((Store.FlagsOf(cx, cz) & (MemoryRegion.FlagOldLandmark | MemoryRegion.FlagLandmark)) != MemoryRegion.FlagOldLandmark) return false;
+            return true;
         }
 
         // Whether a place (a box in blocks) counts as noticed: you're within NoticeDistance of it, or
@@ -988,7 +1148,8 @@ namespace EnhancedMap
         void RegisterCommands()
         {
             var parsers = capi.ChatCommands.Parsers;
-            capi.ChatCommands.Create("enhancedmap")
+            // (other mods may use ".em" as well: then both mods' subcommands work under it; the old name still works too)
+            capi.ChatCommands.GetOrCreate("em").WithAlias("enhancedmap")
                 .WithDescription("Enhanced Map: what you remember here")
                 .HandleWith(_ => TextCommandResult.Success(Info()))
                 .BeginSubCommand("preview")
@@ -1000,7 +1161,7 @@ namespace EnhancedMap
                         previewReminderTimer = 0;
                         UpdateTime();
                         Masker.RequestFullRedraw();
-                        return TextCommandResult.Success(previewHours == 0 ? "Map back to the present." : $"Map shows {args[0]} in-game days from now. Use .enhancedmap preview 0 to go back.");
+                        return TextCommandResult.Success(previewHours == 0 ? "Map back to the present." : $"Map shows {args[0]} in-game days from now. Use .em preview 0 to go back.");
                     })
                 .EndSubCommand()
                 .BeginSubCommand("slowsight")
@@ -1011,7 +1172,7 @@ namespace EnhancedMap
                         int times = GameMath.Clamp((int)args[0], 1, 100);
                         Sight.SimulatedSlowdown = times;
                         return TextCommandResult.Success(times == 1 ? "Line of sight back to normal speed."
-                            : $"Line of sight now works {times} times as hard per pass. Watch .enhancedmap: passes should get spaced out to stay within the budget.");
+                            : $"Line of sight now works {times} times as hard per pass. Watch .em: passes should get spaced out to stay within the budget.");
                     })
                 .EndSubCommand()
                 .BeginSubCommand("storm")
@@ -1077,10 +1238,12 @@ namespace EnhancedMap
 
             return string.Join("\n", new[]
             {
-                $"Preset: {Config.ActivePreset()} (memory {(Config.Fades() ? "on" : Config.FadesToSketch() ? "fades to a sketch" : Config.NeverForgets() ? "off" : "off, clean vanilla map")}, line of sight {(Config.LineOfSightOn() ? "on" : "off")}, far land hazier {(Config.ClarityOn() ? "on" : "off")}, night and weather {(Config.NightAndWeatherOn() ? "on" : "off")}, distance fading {(Config.DistanceFadingOn() ? "on" : "off")})",
+                $"Preset: {Config.ActivePreset()}{(Config.FantasyMap() ? ", drawn map" : Config.AlwaysDetailed() ? ", detailed map" : "")}, {(Config.ColorScheme() >= 0 ? EnhancedMapConfig.NormalizedColors(Config.MapColors) + " colors" : Drawer.FullColor ? "full color" : "medieval colors")} (memory {(Config.Fades() ? "on" : Config.FadesToSketch() ? "fades to a sketch" : Config.NeverForgets() ? "off" : "off, clean vanilla map")}, line of sight {(Config.LineOfSightOn() ? "on" : "off")}, far land hazier {(Config.ClarityOn() ? "on" : "off")}, night and weather {(Config.NightAndWeatherOn() ? "on" : "off")}, distance fading {(Config.DistanceFadingOn() ? "on" : "off")})",
+                Recolor.Progress,
+                Ground.Progress,
                 $"Seen radius: {(lastUnderground ? "none (underground)" : $"{lastSeenRadius:0} blocks, far glimpse to {lastFarRadius:0}{(lastHighLandRadius > lastFarRadius ? $", high land to {lastHighLandRadius:0}" : "")}")}",
                 $"Sight now: {lastSightShare * 100:0}% of the usual distance, remembered {lastConditionClarity * 100:0}% as clearly (night and weather)",
-                $"Sky: sun {lastSun:0.00}, moon {lastMoon:0.00}, clouds {lastClouds:0.00}",
+                $"Sky: sun {lastSun:0.00}, moon {lastMoon:0.00}, clouds {lastClouds:0.00}; light with you {lastLight}",
                 Config.LineOfSightOn() ? $"In view: {lastInViewShare * 100:0}% of the land within reach (line of sight)" : "Line of sight: off",
                 Config.LineOfSightOn() ? $"Line of sight cost: last pass {Sight.LastPassMs:0.0} ms, next pass no sooner than {Sight.MinIntervalSeconds:0.00} s ({Config.LineOfSightBudget * 100:0.#}% budget), {Sight.Passes} passes, {Sight.SkippedByBudget} waits{(Sight.SimulatedSlowdown > 1 ? $", simulated {Sight.SimulatedSlowdown} times slower" : "")}" : null,
                 $"Here: {familiarity:0.#} in-game hours of familiarity (locks in at {Config.LockInHours:0}), clarity {clarity * 100:0}%, {state}",
@@ -1104,18 +1267,39 @@ namespace EnhancedMap
         {
             sapi = api;
             ServerInstance = this;
+            BuriedStructures.Load(api);
+            landTops = new LandTopServer(api, (answer, player) => serverChannel.SendPacket(answer, player));
             serverChannel = api.Network.RegisterChannel(ChannelName)
                 .RegisterMessageType<EnhancedMapHello>()
                 .RegisterMessageType<EnhancedMapStructures>()
                 .RegisterMessageType<EnhancedMapRecall>()
                 .RegisterMessageType<EnhancedMapSpot>()
                 .RegisterMessageType<EnhancedMapUnspot>()
-                .SetMessageHandler<EnhancedMapHello>((player, _) => structuresSent[player.PlayerUID] = new HashSet<long>())
+                .RegisterMessageType<EnhancedMapDraw>()
+                .RegisterMessageType<EnhancedMapPictureRequest>()
+                .RegisterMessageType<EnhancedMapPicture>()
+                .RegisterMessageType<EnhancedMapName>()
+                .RegisterMessageType<EnhancedMapLandRequest>()
+                .RegisterMessageType<EnhancedMapLand>()
+                .SetMessageHandler<EnhancedMapLandRequest>((player, msg) => landTops.OnRequest(player, msg))
+                .SetMessageHandler<EnhancedMapDraw>((player, msg) => PaperMaps.ServerDraw(sapi, player, msg))
+                .SetMessageHandler<EnhancedMapName>((player, msg) => PaperMaps.ServerName(sapi, player, msg))
+                .SetMessageHandler<EnhancedMapPictureRequest>((player, msg) =>
+                    serverChannel.SendPacket(msg.Thumb
+                        ? new EnhancedMapPicture { MapId = msg.MapId, Png = PaperMaps.ServerThumbnail(sapi, msg.MapId), Thumb = true }
+                        : new EnhancedMapPicture { MapId = msg.MapId, Png = PaperMaps.ServerPicture(sapi, msg.MapId), Places = PaperMaps.ServerPlaces(sapi, msg.MapId) }, player))
+                .SetMessageHandler<EnhancedMapHello>((player, _) => structuresSent[player.PlayerUID] = new HashSet<long>(PairKeys.Even))
                 .SetMessageHandler<EnhancedMapSpot>((player, msg) => SpottedMarkers.ServerAdd(sapi, player, msg))
                 .SetMessageHandler<EnhancedMapUnspot>((player, msg) => SpottedMarkers.ServerRemove(sapi, player, msg));
 
             api.Event.PlayerDisconnect += player => structuresSent.Remove(player.PlayerUID);
-            api.Event.RegisterGameTickListener(SendNearbyStructures, 5000);
+            api.Event.RegisterGameTickListener(dt =>
+            {
+                try { SendNearbyStructures(dt); }
+                catch (Exception e) { Faults.Report(api.Logger, "telling players about ruins and traders", e); }
+            }, 5000);
+            // Before the game closes the save, so nothing still holds it open
+            api.Event.ServerRunPhase(EnumServerRunPhase.Shutdown, () => landTops?.Dispose());
         }
 
         // Tells each player's Enhanced Map about structures (ruins, traders' wagons, story places)
@@ -1142,11 +1326,13 @@ namespace EnhancedMap
                     long key = ((long)box.X1 << 40) ^ ((long)box.Y1 << 20) ^ box.Z1;
                     if (pair.Value.Contains(key)) return;
 
-                    // Only structures that reach the surface count; buried ones can't be seen
-                    int ground = blocks.GetRainMapHeightAt((box.X1 + box.X2) / 2, (box.Z1 + box.Z2) / 2);
-                    if (ground > 0 && box.Y2 < ground - 6) return;
-
+                    // Only structures that reach the surface count; buried ones can't be seen. Null while
+                    // its land isn't loaded yet: asked again next time.
+                    bool? buried = BuriedStructures.Is(blocks, structure);
+                    if (buried == null) return;
                     pair.Value.Add(key);
+                    if (buried == true) return;
+
                     boxes.AddRange(new[] { box.X1, box.Z1, box.X2, box.Z2 });
                     codes.Add(structure.Code ?? "");
                 });
@@ -1170,10 +1356,19 @@ namespace EnhancedMap
             if (capi != null)
             {
                 Store?.SaveDirty(wait: true);
+                Heights?.SaveDirty(wait: true);
+                Masker?.Dispose();
+                MultiChunkRenderPatch.Dispose();
                 Storm?.Dispose();
+                Symbols?.Dispose();
                 Drawer?.Dispose();
+                Recolor?.Dispose();
+                Ground?.Dispose();
+                Paper?.Dispose();
+                PaperPlaces.DisposeIcons();
                 if (ClientInstance == this) ClientInstance = null;
             }
+            landTops?.Dispose();
             if (ServerInstance == this) ServerInstance = null;
             if (patchedHere) harmony?.UnpatchAll(Mod.Info.ModID);
         }

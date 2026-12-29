@@ -11,7 +11,7 @@ body:
     attributes:
       label: Versions
       description: Your Vintage Story version and Enhanced Map version.
-      placeholder: "Vintage Story 1.22.7, Enhanced Map 1.12.8"
+      placeholder: "Vintage Story 1.22.8, Enhanced Map 1.14.14"
     validations:
       required: true
   - type: textarea

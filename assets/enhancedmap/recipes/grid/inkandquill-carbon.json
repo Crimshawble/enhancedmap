@@ -1,0 +1,26 @@
+[
+	{
+		// Carbon ink from basic things, for worlds without the ruins black dye needs (rusty gears or metal scraps):
+		// a fired bowl with a liter of water, charcoal for the black, resin to bind it, and a feather.
+		// Simpler, so it runs out (15 maps, see CarbonInk.cs) and then leaves its bowl
+		ingredientPattern: "WC,RF",
+		ingredients: {
+			"W": { type: "block", code: "game:bowl-*-fired" },
+			"C": { type: "item", code: "game:charcoal" },
+			"R": { type: "item", code: "game:resin" },
+			"F": { type: "item", code: "game:feather" }
+		},
+		width: 2,
+		height: 2,
+		attributes: {
+			liquidContainerProps: {
+				requiresContent: { type: "item", code: "game:waterportion" },
+				requiresLitres: 1,
+				consumeContainer: true
+			}
+		},
+		name: "ink and quill",
+		shapeless: true,
+		output: { type: "item", code: "game:inkandquill" }
+	}
+]

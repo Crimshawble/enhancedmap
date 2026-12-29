@@ -1,0 +1,9 @@
+[
+	{
+		// Lets ink and quill made with Enhanced Map's simpler recipe run out; the game's own never does
+		file: "game:itemtypes/tool/inkandquill.json",
+		op: "add",
+		path: "/behaviors/-",
+		value: { name: "EnhancedMapCarbonInk" }
+	}
+]

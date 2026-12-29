@@ -17,67 +17,131 @@ namespace EnhancedMap
     [HarmonyPatch(typeof(ChunkMapLayer), "loadFromChunkPixels")]
     public static class LoadFromChunkPixelsPatch
     {
-        public static void Prefix(FastVec2i cord, ref int[] pixels)
+        // (false: the picture is being painted, and comes through here again when it's ready)
+        public static bool Prefix(ChunkMapLayer __instance, FastVec2i cord, ref int[] pixels)
         {
             var mod = EnhancedMapModSystem.ClientInstance;
-            if (mod?.Masker == null || pixels == null) return;
-            pixels = mod.Masker.OnPiece(cord, pixels);
+            if (mod?.Masker == null || pixels == null || TerrainMasker.Delivering) return true;
+            try
+            {
+                int[] shown = mod.Masker.OnPiece(__instance, cord, pixels);
+                if (shown == null) return false;
+                pixels = shown;
+            }
+            catch (System.Exception e) { Faults.Report(mod.ClientApi?.Logger, "fading the map", e); }
+            return true;
         }
     }
 
-    // Vanilla draws each new chunk picture over the old one in its 3 by 3 chunk texture and never
-    // clears it, so a picture that became more transparent (a memory fading) left the old one
-    // showing. When vanilla replaces a chunk that is already drawn, the section's texture is now
-    // cleared and all nine chunks are drawn again, using vanilla's own drawing code.
-    // Chunks drawn into an empty spot (most of them, while a world loads) need none of that.
+    // Other mods' map layers can be built from sections of their own kind: those are theirs, not the terrain's
+    static class Terrain
+    {
+        public static bool Is(MultiChunkMapComponent section) => section.GetType() == typeof(MultiChunkMapComponent);
+    }
+
+    // Keeps every chunk picture a section (3 by 3 chunks) holds, so the whole section can be put together again when
+    // one changes: a picture that became more transparent (a memory fading) can't be drawn over the old one, which
+    // would show through.
     [HarmonyPatch(typeof(MultiChunkMapComponent), nameof(MultiChunkMapComponent.setChunk))]
     public static class MultiChunkSetChunkPatch
     {
         internal class Slots
         {
             public readonly int[][] Pixels = new int[MultiChunkMapComponent.ChunkLen * MultiChunkMapComponent.ChunkLen][];
-            public bool Replaced;
+            public bool Waiting; // changed since it was last sent to the graphics card
         }
 
         internal static readonly ConditionalWeakTable<MultiChunkMapComponent, Slots> Current = new ConditionalWeakTable<MultiChunkMapComponent, Slots>();
 
         public static void Prefix(MultiChunkMapComponent __instance, int dx, int dz, int[] pixels)
         {
-            if (EnhancedMapModSystem.ClientInstance == null) return;
+            if (EnhancedMapModSystem.ClientInstance == null || !Terrain.Is(__instance)) return;
             if (dx < 0 || dx >= MultiChunkMapComponent.ChunkLen || dz < 0 || dz >= MultiChunkMapComponent.ChunkLen) return;
             EnhancedMapModSystem.ClientInstance.Masker?.OnChunkShown(__instance.chunkCoord.X + dx, __instance.chunkCoord.Y + dz);
             Slots slots = Current.GetValue(__instance, _ => new Slots());
             int i = dz * MultiChunkMapComponent.ChunkLen + dx;
-            if (slots.Pixels[i] != null) slots.Replaced = true;
             slots.Pixels[i] = pixels;
         }
     }
 
+    // The game puts a section (3 by 3 chunks) together on the graphics card: for every changed chunk it uploads the
+    // chunk's picture, switches to a framebuffer on the section's texture, draws the chunk into it and switches back.
+    // Those switches make the graphics driver wait: zooming the big map, they were a tenth of the main thread's time and
+    // most of the freezes. All of a section's pictures are kept here anyway (a faded picture can't just be drawn over
+    // the old one, which would show through), so the section is put together in memory and sent once. The result is
+    // the same, pixel for pixel: each chunk lands at its place unblended, all but fully see-through pixels dropped.
+    // It's sent when the section is next drawn, not at once: while a map loads in, a section changes many times over,
+    // and hundreds change together. So each is sent once for several changes, only if it's on screen, and only a few
+    // milliseconds' worth a frame (opening a zoomed-out map froze for up to 0.4 seconds before).
     [HarmonyPatch(typeof(MultiChunkMapComponent), nameof(MultiChunkMapComponent.FinishSetChunks))]
     public static class MultiChunkFinishPatch
     {
-        const int SectionSize = MultiChunkMapComponent.ChunkLen * 32;
-        static readonly int[] emptyPixels = new int[SectionSize * SectionSize];
+        const int Len = MultiChunkMapComponent.ChunkLen, Chunk = 32, SectionSize = Len * Chunk;
+        static readonly int[] section = new int[SectionSize * SectionSize]; // (main thread only)
 
-        public static void Prefix(MultiChunkMapComponent __instance, int[][] ___pixelsToSet, ICoreClientAPI ___capi)
+        public static bool Prefix(MultiChunkMapComponent __instance, ref int[][] ___pixelsToSet, ICoreClientAPI ___capi)
         {
-            if (EnhancedMapModSystem.ClientInstance == null || ___pixelsToSet == null) return;
-            if (!MultiChunkSetChunkPatch.Current.TryGetValue(__instance, out var slots) || !slots.Replaced) return;
-            slots.Replaced = false;
+            if (EnhancedMapModSystem.ClientInstance == null || ___pixelsToSet == null || !Terrain.Is(__instance)) return true;
+            if (!MultiChunkSetChunkPatch.Current.TryGetValue(__instance, out var slots)) return true;
 
-            // Redraw every chunk this section holds, not just the changed ones
-            for (int i = 0; i < ___pixelsToSet.Length && i < slots.Pixels.Length; i++)
+            ___pixelsToSet = null;
+            // (an empty texture until it's sent; the game can draw and dispose of the section only if it has one)
+            if (__instance.Texture == null || __instance.Texture.Disposed) __instance.Texture = new LoadedTexture(___capi, 0, SectionSize, SectionSize);
+            slots.Waiting = true;
+            if (!MultiChunkRenderPatch.Drawing) Send(__instance, slots, ___capi); // (nothing would send it later)
+            return false;
+        }
+
+        const double BudgetMs = 4;
+        static long budgetFrame = -1, spent;
+
+        // Before a section on screen is drawn: sends it if it changed. True if there's something to draw.
+        public static bool Ready(MultiChunkMapComponent component, EnhancedMapModSystem mod, bool atOnce)
+        {
+            if (!MultiChunkSetChunkPatch.Current.TryGetValue(component, out var slots) || !slots.Waiting) return true;
+            if (component.Texture == null || component.Texture.Disposed) return false; // (thrown away before it was sent)
+            long frame = mod.Storm?.FrameNumber ?? -1;
+            if (frame != budgetFrame || frame < 0) { budgetFrame = frame; spent = 0; }
+            if (atOnce || spent * 1000.0 / System.Diagnostics.Stopwatch.Frequency < BudgetMs)
             {
-                if (___pixelsToSet[i] == null) ___pixelsToSet[i] = slots.Pixels[i];
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                Send(component, slots, mod.ClientApi);
+                spent += System.Diagnostics.Stopwatch.GetTimestamp() - start;
             }
+            return component.Texture.TextureId != 0;
+        }
 
-            // Clear the texture in place. (Disposing it and letting vanilla make a new one did the
-            // same, but deleting a texture the graphics card may still be drawing stalls the main
-            // thread: it was most of Enhanced Map's main-thread time when measured.)
-            LoadedTexture texture = __instance.Texture;
-            if (texture == null || texture.Disposed || texture.Width != SectionSize || texture.Height != SectionSize) return;
-            ___capi.Render.LoadOrUpdateTextureFromRgba(emptyPixels, false, 0, ref texture);
-            __instance.Texture = texture;
+        static void Send(MultiChunkMapComponent component, MultiChunkSetChunkPatch.Slots slots, ICoreClientAPI capi)
+        {
+            slots.Waiting = false;
+            Join(slots.Pixels, section);
+            LoadedTexture texture = component.Texture;
+            // (an existing texture is updated in place: deleting one the graphics card may still be drawing stalls too)
+            SectionTexture.Send(capi, section, SectionSize, ref texture);
+            component.Texture = texture;
+        }
+
+        // Puts up to nine chunk pictures into one section picture
+        public static void Join(int[][] chunks, int[] into)
+        {
+            for (int i = 0; i < chunks.Length; i++)
+            {
+                int[] from = chunks[i];
+                int at = i / Len * Chunk * SectionSize + i % Len * Chunk;
+                for (int row = 0; row < Chunk; row++, at += SectionSize)
+                {
+                    if (from == null || from.Length < Chunk * Chunk)
+                    {
+                        System.Array.Clear(into, at, Chunk);
+                        continue;
+                    }
+                    for (int col = 0; col < Chunk; col++)
+                    {
+                        int color = from[row * Chunk + col];
+                        into[at + col] = (uint)color >> 24 <= 1 ? 0 : color; // (the game drops alpha up to 0.005)
+                    }
+                }
+            }
         }
     }
 
@@ -102,12 +166,26 @@ namespace EnhancedMap
     {
         static readonly Vec3d worldPos = new Vec3d();
         static Vec2f viewPos = new Vec2f();
+        // Whether this is drawing the sections (MultiChunkFinishPatch leaves changed ones for it to send)
+        public static bool Drawing { get; private set; }
 
         public static bool Prefix(MultiChunkMapComponent __instance, GuiElementMap map)
         {
             var mod = EnhancedMapModSystem.ClientInstance;
-            if (mod == null) return true;
-            if (mod.Storm != null && StormEffect.WarpLevel > 0) return mod.Storm.RenderSection(__instance, map);
+            if (mod?.ClientApi == null) return true;
+            Drawing = true;
+            bool terrain = Terrain.Is(__instance);
+            if (mod.Storm != null && StormEffect.WarpLevel > 0)
+            {
+                // (a storm's changes show at once: they last only moments)
+                if (terrain && !MultiChunkFinishPatch.Ready(__instance, mod, true)) return false;
+                try { return mod.Storm.RenderSection(__instance, map); }
+                catch (System.Exception e)
+                {
+                    Faults.Report(mod.ClientApi?.Logger, "bending the map in a storm", e);
+                    return true;
+                }
+            }
 
             LoadedTexture texture = __instance.Texture;
             if (texture == null || texture.Disposed || mod.ClientApi == null) return true;
@@ -123,8 +201,59 @@ namespace EnhancedMap
             // 30 seconds and those outside the small minimap; skip what can't show
             ElementBounds b = map.Bounds;
             if (x1 <= b.renderX || y1 <= b.renderY || x0 >= b.renderX + b.OuterWidth || y0 >= b.renderY + b.OuterHeight) return false;
-            mod.ClientApi.Render.Render2DTexture(texture.TextureId, x0, y0, x1 - x0, y1 - y0, __instance.renderZ);
+            if (terrain && !MultiChunkFinishPatch.Ready(__instance, mod, false)) return false;
+            texture = __instance.Texture;
+            Draw(mod, map, terrain, texture.TextureId, x0, y0, x1 - x0, y1 - y0, __instance.renderZ);
             return false;
+        }
+
+        // The game sets all of its shader's values, and the matrices, for each picture it draws. A zoomed-out map shows
+        // hundreds of sections, one after another, so only the first goes the game's way; for the rest only what differs is
+        // set: which picture, and where.
+        static GuiElementMap setUpFor;
+        static long setUpFrame = -1;
+        static MeshRef quad;
+        static readonly float[] view = new float[16], place = new float[16];
+
+        static void Draw(EnhancedMapModSystem mod, GuiElementMap map, bool terrain, int textureId, float x, float y, float width, float height, float z)
+        {
+            IRenderAPI render = mod.ClientApi.Render;
+            long frame = mod.Storm?.FrameNumber ?? -1;
+            if (!terrain || frame < 0 || setUpFrame != frame || !ReferenceEquals(setUpFor, map))
+            {
+                render.Render2DTexture(textureId, x, y, width, height, z);
+                if (!terrain || frame < 0) { setUpFor = null; return; }
+                quad ??= render.UploadMesh(QuadMeshUtil.GetQuad());
+                Array.Copy(render.CurrentModelviewMatrix, view, 16);
+                setUpFor = map;
+                setUpFrame = frame;
+                return;
+            }
+            IShaderProgram gui = render.GetEngineShader(EnumShaderProgram.Gui);
+            gui.BindTexture2D("tex2d", textureId, 0);
+            Place(view, x, y, width, height, z, place);
+            gui.UniformMatrix("modelViewMatrix", place);
+            render.RenderMesh(quad);
+        }
+
+        // Where the quad (from -1 to 1 both ways) lands: the view, moved to the picture's middle and scaled to half its size
+        internal static void Place(float[] m, float x, float y, float width, float height, float z, float[] into)
+        {
+            float hw = width / 2, hh = height / 2, mx = x + hw, my = y + hh;
+            for (int i = 0; i < 4; i++)
+            {
+                into[i] = m[i] * hw;
+                into[4 + i] = m[4 + i] * hh;
+                into[8 + i] = 0;
+                into[12 + i] = m[i] * mx + m[4 + i] * my + m[8 + i] * z + m[12 + i];
+            }
+        }
+
+        public static void Dispose()
+        {
+            quad?.Dispose();
+            quad = null;
+            setUpFor = null;
         }
 
         // Screen pixels per block on this map. From the map's own view (what vanilla's position
@@ -142,7 +271,7 @@ namespace EnhancedMap
     {
         public static void Postfix(MultiChunkMapComponent __instance)
         {
-            EnhancedMapModSystem.ClientInstance?.Masker?.OnComponentDisposed(__instance.chunkCoord);
+            if (Terrain.Is(__instance)) EnhancedMapModSystem.ClientInstance?.Masker?.OnComponentDisposed(__instance.chunkCoord);
         }
     }
 
@@ -303,15 +432,20 @@ namespace EnhancedMap
                 }
             }
 
-            mod.Masker.OffThreadTick(dt, mapSink.IsOpened, chunkLayer);
-            mod.Drawer?.OffThreadTick(dt, chunkLayer, mapSink);
+            try { mod.Masker.OffThreadTick(dt, mapSink.IsOpened, chunkLayer); }
+            catch (System.Exception e) { Faults.Report(api.Logger, "fading the map", e); }
+            try { mod.Drawer?.OffThreadTick(dt, chunkLayer, mapSink); }
+            catch (System.Exception e) { Faults.Report(api.Logger, "drawing the land you see", e); }
         }
 
         public override void Render(GuiElementMap mapElem, float dt)
         {
             var mod = EnhancedMapModSystem.ClientInstance;
             mod?.Masker?.SetView(mapElem.CurrentBlockViewBounds);
-            if (Active) mod?.Storm?.Render(mapElem, dt);
+            if (!Active) return;
+            mod?.Symbols?.Render(mapElem, dt);
+            try { mod?.Storm?.Render(mapElem, dt); }
+            catch (System.Exception e) { Faults.Report(api.Logger, "the storm on the map", e); }
         }
     }
 

@@ -8,6 +8,8 @@
     <Nullable>disable</Nullable>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- No debug file, so the folder it was built in doesn't end up in the released dll -->
+    <DebugType>none</DebugType>
     <VSRefs Condition="'$(VSRefs)' == ''">/opt/vintagestory</VSRefs>
   </PropertyGroup>
   <ItemGroup>
@@ -16,7 +18,11 @@
     <Reference Include="VSEssentials"><HintPath>$(VSRefs)/Mods/VSEssentials.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="VSSurvivalMod"><HintPath>$(VSRefs)/Mods/VSSurvivalMod.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(VSRefs)/Lib/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(VSRefs)/Lib/Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="cairo-sharp"><HintPath>$(VSRefs)/Lib/cairo-sharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="protobuf-net"><HintPath>$(VSRefs)/Lib/protobuf-net.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="OpenTK.Graphics"><HintPath>$(VSRefs)/Lib/OpenTK.Graphics.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SkiaSharp"><HintPath>$(VSRefs)/Lib/SkiaSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Microsoft.Data.Sqlite"><HintPath>$(VSRefs)/Lib/Microsoft.Data.Sqlite.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
